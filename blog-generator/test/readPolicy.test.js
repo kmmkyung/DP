@@ -145,3 +145,16 @@ test('readFrontFile: 폴더 밖 경로와 링크(바로가기)를 이용한 우�
   assert.ok(r.namesOnly.some(function (x) { return x.rel === 'link.css' && x.reason === 'symlink'; }), '링크 파일이 이름만 목록에 있어야 합니다');
   assert.ok(!JSON.stringify(r).includes(SECRET));
 });
+
+test('scan 점검 결과: 내용을 읽지 않고, 결과 글에 비밀번호·업로드 파일 이름이 없다', function (t) {
+  const { formatReport } = require('../scripts/scan');
+  const root = makeTree();
+  t.after(function () { fs.rmSync(root, { recursive: true, force: true }); });
+
+  const run = withReadsBlocked(function () { return formatReport(root, scanFolder(root)); });
+  assert.deepEqual(run.calls, [], '내용을 읽는 기능이 호출되었습니다: ' + run.calls.join(', '));
+  assert.ok(run.value.includes('css/style.css'));
+  assert.ok(run.value.includes('about.php'));
+  assert.ok(!run.value.includes(SECRET), '결과 글에 비밀번호 글자가 들어 있습니다');
+  assert.ok(!run.value.includes('홍길동'), '결과 글에 업로드 폴더 안 파일 이름이 들어 있습니다');
+});
