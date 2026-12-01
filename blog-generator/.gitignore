@@ -1,2 +1,13 @@
 node_modules/
 output/
+
+# 고객사 코드와 결과물(원고, 캡처)은 git 에 올리지 않는다
+/projects/
+
+# 비밀번호·키가 들어갈 수 있는 파일
+.env
+.env.*
+*.pem
+*.key
+*.sql
+*.bak

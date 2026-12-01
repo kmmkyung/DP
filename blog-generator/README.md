@@ -98,6 +98,16 @@ npm start       # http://localhost:3000
 - 구성 요소 문장은 `featureSentence()`, 우선순위는 `FEATURE_PRIORITY`에서 바꿉니다.
 - 조사(은/는, 이/가, 을/를, 으로/로)는 `josa()` 함수가 받침을 보고 고릅니다. 마지막 글자가 영문이면 `은(는)`처럼 둘 다 표기합니다.
 
+### 보안
+- **자기 PC 에서만 접속됩니다.** 서버는 `127.0.0.1` 로만 열려서 같은 네트워크의 다른 PC 는 접속할 수 없습니다 (`server.js` 의 `HOST`).
+- **git 에 올라가지 않는 것** (`.gitignore`): `output/`, `projects/`, `.env`, `*.pem`, `*.key`, `*.sql`, `*.bak`. ZIP 으로 받아 쓰면 git 이 없어서 상관없고, `git clone` 으로 쓰거나 개발할 때 고객사 코드가 실수로 올라가는 것을 막는 보험입니다. 이미 올라간 파일에는 적용되지 않고, `git add -f` 는 막지 못합니다.
+- **고객사 코드의 백엔드 파일은 내용을 읽지 않습니다.** 규칙은 `lib/readPolicy.js` 에 있습니다.
+  - 내용을 읽는 것: `.css .scss .sass .less .js .mjs .html .htm` 중 아래에 해당하지 않는 파일
+  - 이름만 목록에 올리는 것: `.php` 등 그 밖의 모든 파일, `admin`·`adm`·`include`·`lib`·`config` 등의 폴더 안 파일, 이름에 `config`·`secret`·`password`·`token` 등이 들어간 파일, `.min.js`, 1MB 초과 파일
+  - 목록에도 올리지 않는 것: `uploads`, `data`, `backup`, `log`, `vendor`, `node_modules`, 숨김 폴더(`.git` 등)
+  - 파일을 읽는 통로는 `readFrontFile()` 하나뿐이고, 폴더 밖 경로와 바로가기(심볼릭 링크)는 막습니다.
+- 규칙이 지켜지는지는 `npm test` 로 확인합니다. 가짜 코드 폴더에 비밀번호 글자를 넣고, 훑는 동안 파일 내용을 읽는 기능이 한 번도 호출되지 않는지 검사합니다.
+
 ### 요구 사항
 Playwright 1.56 공식 문서([intro.md – System requirements](https://github.com/microsoft/playwright/blob/v1.56.1/docs/src/intro-js.md#system-requirements)) 기준입니다.
 - Node.js: 20.x, 22.x, 24.x 최신 버전

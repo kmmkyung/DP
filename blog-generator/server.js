@@ -138,6 +138,7 @@ const {buildManuscript} = require("./lib/template");
 const {createZip} = require("./lib/zip");
 
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = "127.0.0.1";
 const OUTPUT_DIR = path.join(__dirname, "output");
 const PUBLIC_DIR = path.join(__dirname, "public");
 
@@ -370,9 +371,8 @@ const server = http.createServer(async function (req, res) {
 });
 
 // 서버를 켭니다. 켜지면 안쪽 함수가 한 번 실행됩니다.
-// [주의: 보안] 주소(host)를 지정하지 않아서 같은 네트워크의 다른 PC 에서도 접속할 수 있습니다.
-// 자기 PC 에서만 쓰게 하려면 server.listen(PORT, "127.0.0.1", ...) 처럼 주소를 지정해야 합니다. (아직 적용 전)
-server.listen(PORT, function () {
+// [보안] 주소를 127.0.0.1(자기 PC)로 지정해서, 같은 네트워크의 다른 PC 에서는 접속할 수 없습니다.
+server.listen(PORT, HOST, function () {
   console.log(`블로그 원고 생성기 실행 중 → http://localhost:${PORT}`);
   console.log("종료하려면 이 창에서 Ctrl + C");
   if (process.argv.includes("--open")) {
