@@ -1,0 +1,195 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import type { AreaResult, CheckResult, Report } from '@/types/result';
+
+type Mark = 'good' | 'mid' | 'bad' | 'none';
+
+// 5단계 결정(B안): ○ 80 이상 / △ 40 이상 / ✕ 40 미만 / 검사 안 함(null) → -
+function grade(pct: number | null): Mark {
+  if (pct === null) return 'none';
+  if (pct >= 80) return 'good';
+  if (pct >= 40) return 'mid';
+  return 'bad';
+}
+
+const MARKS: Record<Mark, { label: string; color: string; path: string }> = {
+  good: { label: '양호', color: 'text-green-600', path: 'M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15' },
+  mid: { label: '보통', color: 'text-amber-500', path: 'M12 4.5 L20 19 H4 Z' },
+  bad: { label: '미흡', color: 'text-red-600', path: 'M5.5 5.5 L18.5 18.5 M18.5 5.5 L5.5 18.5' },
+  none: { label: '검사 안 함', color: 'text-zinc-400', path: 'M8 12 H16' },
+};
+
+// ○△✕ 글자는 글꼴마다 크기가 달라 보여서 같은 크기의 SVG로 그린다
+function MarkIcon({ mark, size = 24 }: { mark: Mark; size?: number }) {
+  const m = MARKS[mark];
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className={m.color}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      role="img"
+      aria-label={m.label}
+    >
+      <title>{m.label}</title>
+      <path d={m.path} />
+    </svg>
+  );
+}
+
+export default function Checker() {
+  const [url, setUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [areas, setAreas] = useState<AreaResult[] | null>(null);
+  const [checkedUrl, setCheckedUrl] = useState('');
+  const [rubric, setRubric] = useState<Report['rubric'] | null>(null);
+  const [jsRendered, setJsRendered] = useState(false);
+  // 성능 영역 점수: undefined = 측정 중, null = 측정 못 함
+  const [perfPct, setPerfPct] = useState<number | null | undefined>(undefined);
+  // 성능 측정 중에 다른 주소를 검사하면 이전 결과가 늦게 도착해도 무시하기 위한 번호
+  const runId = useRef(0);
+
+  // 성능은 10~45초 걸려 따로 요청하고, 도착하면 성능 줄만 채운다
+  async function loadPerf(finalUrl: string, id: number) {
+    let pct: number | null = null;
+    try {
+      const res = await fetch('/api/pagespeed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: finalUrl }),
+      });
+      const r = (await res.json()) as CheckResult;
+      // 성능 영역은 항목이 하나라 영역 점수 = PageSpeed 점수 × 100
+      if (res.ok && typeof r.ratio === 'number') pct = Math.round(r.ratio * 100);
+    } catch {
+      // 측정 실패는 "검사 안 함"(-)으로 표시
+    }
+    if (runId.current === id) setPerfPct(pct);
+  }
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const id = ++runId.current;
+    setLoading(true);
+    setError('');
+    setAreas(null);
+    setPerfPct(undefined);
+    try {
+      const res = await fetch('/api/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? '검사하지 못했습니다.');
+        return;
+      }
+      const report = data as Report;
+      setAreas(report.areas);
+      setCheckedUrl(report.finalUrl);
+      setRubric(report.rubric);
+      setJsRendered(report.jsRendered);
+      loadPerf(report.finalUrl, id); // 기다리지 않음 → 다른 영역을 먼저 보여준다
+    } catch {
+      setError('서버에 연결할 수 없습니다.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="w-full max-w-xl">
+      <form onSubmit={onSubmit} className="flex gap-2">
+        <label htmlFor="url" className="sr-only">검사할 주소</label>
+        <input
+          id="url"
+          type="text"
+          inputMode="url"
+          placeholder="https://example.com"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          required
+          className="flex-1 rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        <button
+          type="submit"
+          disabled={loading}
+          className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+        >
+          {loading ? '검사 중…' : '검사'}
+        </button>
+      </form>
+      {/* 6단계: 개인정보 수집 동의 체크박스 자리 */}
+
+      <p className="mt-2 text-sm text-zinc-500">
+        AI 크롤러(ChatGPT·Claude 등)가 보는 것처럼 JavaScript를 실행하지 않고 검사합니다.
+      </p>
+
+      {error && (
+        <p role="alert" className="mt-6 text-red-600">
+          {error}
+        </p>
+      )}
+
+      {areas && (
+        <section className="mt-8" aria-live="polite">
+          <h2 className="mb-3 text-sm text-zinc-500">{checkedUrl}</h2>
+          {jsRendered && (
+            <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+              이 페이지는 JavaScript로 내용을 그리는 것으로 보입니다. JavaScript를 실행하지 않는 AI 크롤러(ChatGPT·Claude 등)에게는
+              내용이 거의 비어 보일 수 있어 점수가 낮게 나올 수 있습니다. 중요한 내용은 서버에서 그려서 보내는 것을 권장합니다.
+            </p>
+          )}
+          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {areas.map((a) => {
+              const isPerf = a.area === 'perf';
+              if (isPerf && perfPct === undefined) {
+                return (
+                  <li key={a.area} className="flex items-center justify-between py-3">
+                    <span>{a.title}</span>
+                    <span className="animate-pulse text-sm text-zinc-400">측정 중…</span>
+                  </li>
+                );
+              }
+              return (
+                <li key={a.area} className="flex items-center justify-between py-3">
+                  <span>{a.title}</span>
+                  <MarkIcon mark={grade(isPerf ? (perfPct ?? null) : a.pct)} />
+                </li>
+              );
+            })}
+          </ul>
+
+          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500" aria-label="기호 설명">
+            {(
+              [
+                ['good', '80점 이상'],
+                ['mid', '40~79점'],
+                ['bad', '40점 미만'],
+                ['none', '검사 안 함'],
+              ] as const
+            ).map(([mark, text]) => (
+              <li key={mark} className="flex items-center gap-1">
+                <MarkIcon mark={mark} size={14} />
+                {text}
+              </li>
+            ))}
+          </ul>
+          {rubric && (
+            <p className="mt-2 text-xs text-zinc-400">
+              채점 기준 {rubric.version} ({rubric.date})
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
