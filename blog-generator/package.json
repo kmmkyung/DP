@@ -6,7 +6,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "setup": "npm install && npx playwright install chromium"
+    "setup": "npm install && npx playwright install chromium",
+    "scan": "node scripts/scan.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
