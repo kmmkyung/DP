@@ -7,7 +7,7 @@ URL을 입력하면 검색엔진과 AI 크롤러(ChatGPT·Claude 등) 관점에�
 
 | 영역 | 배점 | 보는 것 |
 |---|---|---|
-| 크롤링·접근 | 25 | robots.txt, 검색 봇 4개 허용 여부, noindex, sitemap (llms.txt는 참고) |
+| 크롤링·접근 | 25 | robots.txt, 검색 봇 5개 허용 여부 (네이버 Yeti 포함), noindex, sitemap (llms.txt는 참고) |
 | 메타·기본 태그 | 15 | title, meta description, canonical, 리다이렉트 단계 |
 | JSON-LD | 15 | 존재, 문법, `@type` (Microdata·RDFa는 인정하지 않음) |
 | 문서 구조 | 15 | H1 개수, 제목 계층 순서, 내부 링크 |

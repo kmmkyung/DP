@@ -62,7 +62,7 @@ geo-checker/
 | 영역 (배점)         | 항목             | 배점 | ratio 규칙                                                                                                                                                                                                |
 | ------------------- | ---------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 크롤링·접근 (25)    | robots.txt 존재  | 3    | 2xx → 1 / 4xx → 0 / 5xx·429 → 0 + "구글이 크롤링을 멈춤" 경고 / 연결 실패 → na                                                                                                                            |
-|                     | 주요 봇 허용     | 10   | 검색 봇 4개(Googlebot, OAI-SearchBot, Claude-SearchBot, PerplexityBot)가 이 페이지에 들어올 수 있는 비율. robots.txt 4xx → 1 / 5xx → 0 / 연결 실패 → na. **학습 봇(GPTBot, ClaudeBot) 차단은 감점 안 함** |
+|                     | 주요 봇 허용     | 10   | 검색 봇 5개(Googlebot, 네이버 Yeti, OAI-SearchBot, Claude-SearchBot, PerplexityBot)가 이 페이지에 들어올 수 있는 비율. robots.txt 4xx → 1 / 5xx → 0 / 연결 실패 → na. **학습 봇(GPTBot, ClaudeBot) 차단은 감점 안 함** |
 |                     | noindex 없음     | 7    | meta robots·googlebot 또는 `X-Robots-Tag`에 noindex·none이 있으면 0. 대소문자 무시. 결과 문구 맨 앞에 경고                                                                                                |
 |                     | sitemap 존재     | 5    | robots.txt의 첫 `Sitemap:` 주소, 없으면 `/sitemap.xml`. 2xx이고 `<urlset>`·`<sitemapindex>`가 있으면 1. `.gz`는 2xx면 인정                                                                                |
 |                     | llms.txt         | 참고 | 있음/없음만 표시                                                                                                                                                                                          |
@@ -90,6 +90,7 @@ geo-checker/
   - 4xx는 제한 없음, 5xx는 크롤링 중단.
   - 봇 이름이 맞는 그룹만 쓰고 없으면 `*`. 같은 이름 그룹은 합침.
   - 긴 규칙이 이기고, 같은 길이면 Allow. `*`·`$` 지원, 500KiB 제한.
+- 네이버 검색로봇 `Yeti`: https://searchadvisor.naver.com/guide/seo-basic-robots — robots.txt 토큰은 `User-agent: Yeti`, robots.txt 규칙을 준수하고 파일이 없으면 전부 수집 허용으로 간주
 - AI 봇: https://developers.openai.com/api/docs/bots, support.claude.com 문서 8896518, https://docs.perplexity.ai/guides/bots, Google common crawlers
 - PageSpeed: https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed
   - `strategy` 기본값은 desktop이라 mobile을 명시. `category`가 없으면 performance만.

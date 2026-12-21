@@ -4,8 +4,9 @@ import { isAllowed, type Robots } from '@/lib/robots';
 import type { CheckResult } from '@/types/result';
 
 // AI 검색에 사이트를 노출하는 봇. 학습용(GPTBot·ClaudeBot)은 차단해도 감점하지 않는다 (4단계 결정)
-// 출처: developers.openai.com/api/docs/bots, support.claude.com 8896518, docs.perplexity.ai/guides/bots, Google common crawlers
-export const SEARCH_BOTS = ['Googlebot', 'OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'];
+// 출처: developers.openai.com/api/docs/bots, support.claude.com 8896518, docs.perplexity.ai/guides/bots, Google common crawlers,
+//       네이버 검색로봇 Yeti: https://searchadvisor.naver.com/guide/seo-basic-robots ("User-agent: Yeti")
+export const SEARCH_BOTS = ['Googlebot', 'Yeti', 'OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'];
 
 const is5xx = (r: FetchResult) => r.status >= 500 || r.status === 429;
 
@@ -37,7 +38,7 @@ export function checkRobotsExists(robotsRes: FetchResult | null): CheckResult {
   };
 }
 
-// 이 페이지(path)에 검색 봇 4개가 들어올 수 있는 비율
+// 이 페이지(path)에 검색 봇(SEARCH_BOTS)이 들어올 수 있는 비율
 export function checkBotsAllowed(robotsRes: FetchResult | null, robots: Robots | null, path: string): CheckResult {
   const code = 'bots_allowed';
   if (!robotsRes) {
