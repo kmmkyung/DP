@@ -3,7 +3,7 @@
 # GEO/SEO 검사 페이지 (geo-checker)
 
 - 프로젝트 위치: `E:\git\DP\geo-checker`
-- 마지막 갱신: 2026-12-21. **1~5단계 구현 완료.** 커밋은 아직 안 함 (DP 저장소 `rules/personal-animation` 브랜치에 추적되지 않은 상태. 어느 저장소·브랜치에 둘지 미정)
+- 마지막 갱신: 2026-12-22. **1~5단계 + 채점 기준 v2 구현 완료.** DP 저장소에 커밋되어 있음
 
 ## 1. 확정된 결정
 
@@ -36,7 +36,7 @@
   - 그래서 지금 `no_noindex`는 `nosnippet`·`max-snippet`을 보지 않는다. AIO 항목을 만들 때 추가 후보.
 - **확인됨 (2026-12-22):** 네이버 검색로봇 이름은 `Yeti`이고 `meta name="robots"`의 noindex를 따른다. AI 출처설명만 끄는 `content="nosourceinfo"`가 있다. 출처: https://searchadvisor.naver.com/guide/seo-basic-intro, https://searchadvisor.naver.com/guide/markup-structure
   - 네이버 AI 브리핑 전용 크롤러는 공식 문서에서 찾지 못했다(제3자 가이드는 Yeti 데이터를 쓴다고 설명). 확인되지 않음.
-- **v2 채점 기준 후보표(초안):** `docs/rubric-v2-candidates.md`. 배점안과 남은 결정 4가지가 정리돼 있다. 확정 전까지 `lib/rubric.ts`는 v1.
+- **v2 채점 기준:** 후보 검토 근거는 `docs/rubric-v2-candidates.md`, 구현된 채점표는 4장 (2026-12-22).
 
 ## 3. 폴더 구조 (현재)
 
@@ -56,7 +56,7 @@ geo-checker/
 │  ├─ pagespeed.ts             # PageSpeed Insights API
 │  ├─ engine.ts                # ratio → score, 영역·총점 집계
 │  ├─ rubric.ts                # 채점표 (4장)
-│  └─ checks/                  # crawl · meta · schema · structure · image · trust
+│  └─ checks/                  # crawl · meta · schema · structure · image · trust · naver
 ├─ types/result.ts             # 타입
 └─ .env.local                  # PAGESPEED_API_KEY (git에 안 올라감)
 ```
@@ -124,7 +124,7 @@ geo-checker/
 - 총점 = 전체 점수 합 ÷ 전체 max 합 × 100. 모두 na면 0 (shortcut).
 - **`/api/check`의 총점에는 성능이 빠져 있다** (성능 API 분리 때문). 6단계에서 총점을 저장할 때 두 결과를 합쳐 다시 계산할 것.
 - RUBRIC에 없는 code, 0~1 밖의 ratio, 배점 합계 ≠ 100은 개발자 실수라 `throw`.
-- 엔진별 준비도(`engines`): 꼬리표가 붙은 채점 항목 중 na가 아닌 것만 모아 점수 합 ÷ 배점 합. 항목의 `engineRatio`에 그 엔진 값이 있으면 그것을 쓴다. 꼬리표: JSON-LD 3개·PageSpeed는 구글만, 참고 항목은 없음, 나머지는 공통. 성능은 화면에서 도착한 뒤 구글 쪽에 더한다.
+- 엔진별 준비도(`engines`): 꼬리표가 붙은 채점 항목 중 na가 아닌 것만 모아 점수 합 ÷ 배점 합. 항목의 `engineRatio`에 그 엔진 값이 있으면 그것을 쓴다. 꼬리표는 4장 표 참고 (G: JSON-LD 4개·nosnippet·성능, N: 네이버 연관 채널, 참고 항목은 없음, 나머지는 공통). 성능은 화면에서 도착한 뒤 구글 쪽에 더한다.
 - Report에는 기준 버전·날짜, `loadMs`(메인 HTML 가져오기 시간), `finalUrl`, `jsRendered`가 들어간다.
 
 ## 6. API 흐름과 주의점
