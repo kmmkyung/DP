@@ -31,6 +31,10 @@
 - 배포 환경(Vercel 등)의 함수 실행 시간 제한과 PageSpeed 45초 대기가 맞는지 확인하지 않았다.
 - 화면의 "측정 중에 다른 주소로 재검사" 경우는 실제로 눌러 보지 않았다 (최신 요청 번호만 반영하도록 코드는 있음).
 - `llms.txt`: 구글은 AI 기능에 필요 없다고 밝혔다(2026-05 가이드). 그래서 참고 항목으로만 둔다.
+- **확인됨 (2026-12-22):** 구글 AI Overviews·AI Mode는 별도 기술 요건이 없다. 색인되고 스니펫 자격이 있으면 된다. `nosnippet`·`max-snippet`은 AI Overviews의 직접 입력에서도 빼고, `Google-Extended` 차단은 Search(AI Overviews 포함)에 영향이 없다. Search Console의 "Search generative AI control"은 제외(opt-out) 설정이다. 출처: https://developers.google.com/search/docs/fundamentals/gen-ai-controls (Last updated 2026-11-24), https://developers.google.com/search/docs/appearance/ai-features
+  - 그래서 지금 `no_noindex`는 `nosnippet`·`max-snippet`을 보지 않는다. AIO 항목을 만들 때 추가 후보.
+- **확인됨 (2026-12-22):** 네이버 검색로봇 이름은 `Yeti`이고 `meta name="robots"`의 noindex를 따른다. AI 출처설명만 끄는 `content="nosourceinfo"`가 있다. 출처: https://searchadvisor.naver.com/guide/seo-basic-intro, https://searchadvisor.naver.com/guide/markup-structure
+  - 네이버 AI 브리핑 전용 크롤러는 공식 문서에서 찾지 못했다(제3자 가이드는 Yeti 데이터를 쓴다고 설명). 확인되지 않음.
 
 ## 3. 폴더 구조 (현재)
 
