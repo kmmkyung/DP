@@ -134,3 +134,59 @@ export function checkNoIndex($: CheerioAPI, headers: Headers): CheckResult {
   }
   return { code: 'no_noindex', ratio: 1, detected: '차단 없음', message: 'noindex 차단이 없습니다.', fix: '' };
 }
+
+// 구글: nosnippet·max-snippet은 AI 개요·AI 모드의 직접 입력에서도 뺀다
+// 출처: https://developers.google.com/search/docs/fundamentals/gen-ai-controls
+// nosnippet 또는 max-snippet:0 → 0 (스니펫 없음) / max-snippet:양수 → 0.5 (길이 제한) / 없음·-1(제한 없음) → 1
+export function checkNoSnippet($: CheerioAPI, headers: Headers): CheckResult {
+  const rules: string[] = [];
+  $('meta[name]').each((_, el) => {
+    const name = ($(el).attr('name') ?? '').toLowerCase();
+    if (name === 'robots' || name === 'googlebot') rules.push($(el).attr('content') ?? '');
+  });
+  // 헤더는 봇 이름이 없거나 googlebot일 때만 (noindex 검사와 같은 방식)
+  const header = headers.get('x-robots-tag') ?? '';
+  for (const part of header.split(',')) {
+    const m = part.trim().match(/^([\w-]+)\s*:\s*(.+)$/);
+    if (!m || /^(max-snippet|max-image-preview|max-video-preview|unavailable_after)$/i.test(m[1])) rules.push(part);
+    else if (m[1].toLowerCase() === 'googlebot') rules.push(m[2]);
+  }
+  const all = rules.join(',');
+  const max = all.match(/max-snippet\s*:\s*(-?\d+)/i);
+  if (/\bnosnippet\b/i.test(all) || (max && Number(max[1]) === 0)) {
+    return {
+      code: 'no_nosnippet',
+      ratio: 0,
+      detected: /\bnosnippet\b/i.test(all) ? 'nosnippet' : 'max-snippet:0',
+      message: '검색 결과 요약(스니펫)이 막혀 있어 구글 AI 개요의 재료로 쓰이지 않습니다.',
+      fix: '공개할 페이지라면 robots 메타 태그와 X-Robots-Tag에서 nosnippet·max-snippet:0을 지우세요.',
+    };
+  }
+  if (max && Number(max[1]) > 0) {
+    return {
+      code: 'no_nosnippet',
+      ratio: 0.5,
+      detected: `max-snippet:${max[1]}`,
+      message: '검색 결과 요약 길이가 제한되어 있습니다.',
+      fix: '꼭 필요한 제한이 아니라면 max-snippet을 지우거나 -1(제한 없음)로 바꾸세요.',
+    };
+  }
+  return { code: 'no_nosnippet', ratio: 1, detected: '제한 없음', message: '스니펫 제한이 없습니다.', fix: '' };
+}
+
+// 참고 항목: 없는 주소에 404·410을 주는지. 200이면 구글 Search Console에 soft 404로 나올 수 있다
+// 출처: https://developers.google.com/crawling/docs/troubleshooting/http-status-codes
+export function checkSoft404(res: FetchResult | null, probeUrl: string): CheckResult {
+  const code = 'soft_404';
+  if (!res) return { code, ratio: null, detected: '', message: '없는 주소를 요청했지만 응답이 없어 확인하지 못했습니다.', fix: '' };
+  const ok = res.status === 404 || res.status === 410;
+  return {
+    code,
+    ratio: ok ? 1 : 0,
+    detected: `${new URL(probeUrl).pathname} → HTTP ${res.status}`,
+    message: ok
+      ? '참고 항목입니다. 없는 주소에 404를 정상으로 줍니다.'
+      : '참고 항목입니다. 없는 주소에도 404가 아닌 응답을 줍니다. 앱처럼 화면을 그리는 사이트는 흔한 경우라 점수에는 넣지 않습니다.',
+    fix: '',
+  };
+}
