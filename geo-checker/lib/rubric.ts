@@ -1,7 +1,8 @@
 import type { AreaCode, Engine, ItemKind } from '@/types/result';
 
-export const RUBRIC_VERSION = 'v1';
-export const RUBRIC_DATE = '2026-12-21';
+// v1.1 (2026-12-22): 성능을 Lighthouse 실험실 점수에서 실사용자 Core Web Vitals로 바꿈
+export const RUBRIC_VERSION = 'v1.1';
+export const RUBRIC_DATE = '2026-12-22';
 
 export const AREA_TITLES: Record<AreaCode, string> = {
   crawl: '크롤링·접근',
@@ -62,7 +63,7 @@ export const RUBRIC: RubricItem[] = [
   { code: 'brand_match',     area: 'trust', title: '브랜드명 일관성',          kind: 'scored', max: 3, engines: BOTH },
   { code: 'content_fit',     area: 'trust', title: '콘텐츠 적합성 (사람 판단)', kind: 'ref',    max: 0, engines: NONE },
   // 성능 (10)
-  { code: 'pagespeed_mobile', area: 'perf', title: '모바일 PageSpeed',        kind: 'scored', max: 10, engines: GOOGLE },
+  { code: 'pagespeed_mobile', area: 'perf', title: '실사용자 속도 (Core Web Vitals)',        kind: 'scored', max: 10, engines: GOOGLE },
 ];
 
 const sum = RUBRIC.filter((i) => i.kind === 'scored').reduce((s, i) => s + i.max, 0);

@@ -12,9 +12,9 @@
 | 스택              | Next.js 16 (App Router, TypeScript), Tailwind 4, cheerio 1.2. `next.config.ts`에 `cacheComponents: true`                                                                                                                                               |
 | `src/`            | 없음. 프로젝트 루트에 `app/ components/ lib/ types/`                                                                                                                                                                                                   |
 | 채점 기준         | 7개 채점 영역 + 참고 항목 2개 (4장). soijeong(https://www.soijeong.com/geo)의 영역 이름 참고                                                                                                                                                           |
-| 네이버·구글 구분  | **축으로 따로 채점하지 않고 꼬리표로 나눠 본다** (2026-12-22 결정). 항목마다 `engines` 꼬리표(`naver`·`google`, 공통이면 둘 다). 화면의 "검색엔진별 준비도"는 꼬리표 붙은 채점 항목만 모아 비율을 따로 계산하며, 총점·영역 점수에는 영향 없음. 봇 허용 항목은 `engineRatio`로 그 엔진의 봇(Yeti·Googlebot)만 본다. **엔진 줄은 눌러서 펼치면 항목 목록이 나온다** (`<details>`, 실패·부분 → 해당 없음 → 통과 순, 실패·부분은 고칠 방법 한 줄). 영역 줄은 여전히 ○△✕ 하나만 |
+| 네이버·구글 구분  | **축으로 따로 채점하지 않고 꼬리표로 나눠 본다** (2026-12-22 결정). 항목마다 `engines` 꼬리표(`naver`·`google`, 공통이면 둘 다). 화면의 "검색엔진별 준비도"는 꼬리표 붙은 채점 항목만 모아 비율을 따로 계산하며, 총점·영역 점수에는 영향 없음. 봇 허용 항목은 `engineRatio`로 그 엔진의 봇(Yeti·Googlebot)만 본다. 엔진 줄도 영역 줄과 같은 방식으로 펼쳐진다 |
 | GEO/SEO/AEO 3축   | **1차에서는 제외.** 2차에서 항목에 `axis` 태그를 추가하는 방식으로 검토                                                                                                                                                                                |
-| **사용자 화면**   | **7개 영역만 ○△✕로 표시.** ○ 80점 이상 / △ 40~79점 / ✕ 40점 미만 / `-` 검사 안 함. 총점·항목별 상세는 화면에 안 보여줌 (API 응답에는 남겨 둠 → 나중에 관리자 화면)                                                                                     |
+| **사용자 화면**   | **7개 영역과 검색엔진별 준비도를 ○△✕로 표시.** ○ 80점 이상 / △ 40~79점 / ✕ 40점 미만 / `-` 검사 안 함. **줄을 누르면 항목 목록이 펼쳐진다** (2026-12-22 결정, `<details>`): 실패·부분 → 해당 없음 → 통과 순, 실패·부분은 고칠 방법 한 줄, 해당 없음은 이유, 참고 항목은 감지값. 항목 점수 숫자와 총점은 여전히 화면에 안 보여줌                                                                                     |
 | 기호 표시         | 글꼴마다 크기가 달라 SVG 아이콘으로 그림. 스크린리더용 이름: 양호·보통·미흡·검사 안 함. 기호 설명과 채점 기준 버전·날짜를 목록 아래에 표시                                                                                                             |
 | **JS 실행 안 함** | 헤드리스 브라우저를 쓰지 않는다. AI 크롤러(ChatGPT·Claude 등)가 JS를 실행하지 않으므로 그들이 보는 화면 그대로 검사하는 게 GEO 목적에 맞다. 근거: Vercel "The rise of the AI crawler" (2024-12-17, https://vercel.com/blog/the-rise-of-the-ai-crawler) |
 | JS 페이지 안내    | 글자(공백 제외) 200자 미만 + `<script>` 있음 + 글자 든 h1~h3·p 없음 → 결과 위에 안내 문구. 점수와 무관. 200자는 자체 기본값                                                                                                                            |
@@ -61,7 +61,7 @@ geo-checker/
 └─ .env.local                  # PAGESPEED_API_KEY (git에 안 올라감)
 ```
 
-## 4. 채점표와 항목별 규칙 (확정, `lib/rubric.ts` v1 / 2026-12-21)
+## 4. 채점표와 항목별 규칙 (확정, `lib/rubric.ts` v1.1 / 2026-12-22)
 
 검사 함수는 `ratio`(0~1, 해당 없음은 `null`)만 돌려주고, 엔진이 `score = ratio × max`로 계산한다. 아래 기준은 이 프로젝트가 정한 것이며 구글 공식 기준이 아니다(출처를 적은 것 제외).
 
@@ -87,7 +87,7 @@ geo-checker/
 |                     | 연락처           | 3    | `tel:`·`mailto:` 또는 contact·연락처·문의 링크 → 1                                                                                                                                                        |
 |                     | 브랜드명 일관성  | 3    | `og:site_name`이 title에 포함 → 1 / site_name은 있는데 불포함 → 0.5 / 없음 → 0                                                                                                                            |
 |                     | 콘텐츠 적합성    | 참고 | 항상 na ("사람이 직접 확인")                                                                                                                                                                              |
-| 성능 (10)           | 모바일 PageSpeed | 10   | **Lighthouse 성능 점수 그대로** (0.72 → 7.2점). 키 없음·429·45초 초과·측정 실패 → na                                                                                                                      |
+| 성능 (10)           | 실사용자 속도 (Core Web Vitals) | 10   | **v1.1부터 실제 사용자 데이터(CrUX)로 채점** (2026-12-22 결정). PageSpeed 응답의 모바일 `loadingExperience`(이 페이지), 없으면 `originLoadingExperience`(사이트 전체). 지표별 `category`: 좋음(FAST) 1 / 개선 필요(AVERAGE) 0.5 / 나쁨(SLOW) 0, LCP·INP·CLS 평균. INP 없으면 LCP·CLS만, LCP·CLS 중 하나라도 없으면 평가 불가(PSI 문서 규칙) → na. Lighthouse 점수는 감지값에 참고로만. 키 없음·429·45초 초과 → na. 0.5는 자체 기준 |
 
 참고 사실 (출처):
 
@@ -98,6 +98,8 @@ geo-checker/
   - 긴 규칙이 이기고, 같은 길이면 Allow. `*`·`$` 지원, 500KiB 제한.
 - 네이버 검색로봇 `Yeti`: https://searchadvisor.naver.com/guide/seo-basic-robots — robots.txt 토큰은 `User-agent: Yeti`, robots.txt 규칙을 준수하고 파일이 없으면 전부 수집 허용으로 간주
 - AI 봇: https://developers.openai.com/api/docs/bots, support.claude.com 문서 8896518, https://docs.perplexity.ai/guides/bots, Google common crawlers
+- 성능을 실사용자 데이터로 바꾼 근거: "Core Web Vitals are used by our ranking systems" (https://developers.google.com/search/docs/appearance/page-experience), Core Web Vitals는 "measure real-world user experience" (https://developers.google.com/search/docs/appearance/core-web-vitals). PSI의 실험실 데이터는 디버깅용, 실사용 데이터가 실제 경험 (https://developers.google.com/speed/docs/insights/v5/about)
+  - **미확인:** LCP·CLS의 지표 키 이름은 공식 목록에서 못 찾아 `LARGEST_CONTENTFUL_PAINT*`·`CUMULATIVE_LAYOUT_SHIFT*` 앞부분으로 찾는다. `INTERACTION_TO_NEXT_PAINT`는 문서 예제에서 확인. 실제 API 응답으로는 아직 검증 못 함(키 없음, 429). 가짜 응답 6가지로만 확인
 - PageSpeed: https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed
   - `strategy` 기본값은 desktop이라 mobile을 명시. `category`가 없으면 performance만.
   - 점수는 `lighthouseResult.categories.performance.score`(0~1). **키 없이 호출하면 429.**
