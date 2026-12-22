@@ -1,11 +1,16 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { AreaResult, CheckResult, EngineResult, Report } from '@/types/result';
+import type { AreaResult, CheckResult, EngineResult, ItemState, Report, ResultItem } from '@/types/result';
 
 type Mark = 'good' | 'mid' | 'bad' | 'none';
 
 // 5단계 결정(B안): ○ 80 이상 / △ 40 이상 / ✕ 40 미만 / 검사 안 함(null) → -
+// 항목 하나의 판정 → 같은 기호 (통과 ○ / 부분 △ / 실패 ✕ / 해당 없음 -)
+const STATE_MARK: Record<ItemState, Mark> = { pass: 'good', partial: 'mid', fail: 'bad', na: 'none' };
+// 펼친 목록에서 고칠 것을 위로: 실패 → 부분 → 해당 없음 → 통과
+const STATE_ORDER: Record<ItemState, number> = { fail: 0, partial: 1, na: 2, pass: 3 };
+
 function grade(pct: number | null): Mark {
   if (pct === null) return 'none';
   if (pct >= 80) return 'good';
@@ -52,8 +57,7 @@ export default function Checker() {
   const [rubric, setRubric] = useState<Report['rubric'] | null>(null);
   const [jsRendered, setJsRendered] = useState(false);
   const [engines, setEngines] = useState<EngineResult[]>([]);
-  // 성능 항목 배점과 엔진 꼬리표. 성능은 따로 도착하므로 엔진별 비율에 나중에 더한다
-  const [perfItem, setPerfItem] = useState<{ max: number; engines: string[] }>({ max: 0, engines: [] });
+  const [items, setItems] = useState<ResultItem[]>([]);
   // 성능 영역 점수: undefined = 측정 중, null = 측정 못 함
   const [perfPct, setPerfPct] = useState<number | null | undefined>(undefined);
   // 성능 측정 중에 다른 주소를 검사하면 이전 결과가 늦게 도착해도 무시하기 위한 번호
@@ -101,8 +105,7 @@ export default function Checker() {
       setRubric(report.rubric);
       setJsRendered(report.jsRendered);
       setEngines(report.engines);
-      const p = report.items.find((i) => i.area === 'perf');
-      setPerfItem({ max: p?.max ?? 0, engines: p?.engines ?? [] });
+      setItems(report.items);
       loadPerf(report.finalUrl, id); // 기다리지 않음 → 다른 영역을 먼저 보여준다
     } catch {
       setError('서버에 연결할 수 없습니다.');
@@ -180,25 +183,63 @@ export default function Checker() {
           </p>
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {engines.map((e) => {
-              const hasPerf = perfItem.engines.includes(e.engine) && perfItem.max > 0;
-              if (hasPerf && perfPct === undefined) {
-                return (
-                  <li key={e.engine} className="flex items-center justify-between py-3">
-                    <span>{e.title}</span>
-                    <span className="animate-pulse text-sm text-zinc-400">측정 중…</span>
-                  </li>
-                );
-              }
-              // 성능을 측정했으면 그 점수를 더해 다시 계산한다. 측정 못 했으면 성능은 빼고 본다
+              // 성능은 따로 도착하므로 엔진별 비율에 나중에 더한다. 측정 못 했으면 성능은 빼고 본다
+              const perf = items.find((i) => i.area === 'perf');
+              const hasPerf = !!perf && perf.engines.includes(e.engine) && perf.max > 0;
+              const measuring = hasPerf && perfPct === undefined;
               let { score, max } = e;
               if (hasPerf && typeof perfPct === 'number') {
-                score += (perfPct / 100) * perfItem.max;
-                max += perfItem.max;
+                score += (perfPct / 100) * perf.max;
+                max += perf.max;
               }
+              const rows = e.items
+                .map((row) => {
+                  const item = items.find((i) => i.code === row.code);
+                  let state = row.state;
+                  if (item?.area === 'perf' && perfPct !== undefined) {
+                    // 서버 판정과 같은 규칙: 만점만 통과, 0은 실패, 그 사이는 부분
+                    state = perfPct === null ? 'na' : perfPct === 100 ? 'pass' : perfPct > 0 ? 'partial' : 'fail';
+                  }
+                  return item ? { item, state } : null;
+                })
+                .filter((r): r is { item: ResultItem; state: ItemState } => r !== null)
+                .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
+              const todo = rows.filter((r) => r.state === 'fail' || r.state === 'partial').length;
               return (
-                <li key={e.engine} className="flex items-center justify-between py-3">
-                  <span>{e.title}</span>
-                  <MarkIcon mark={grade(max > 0 ? (score / max) * 100 : null)} />
+                <li key={e.engine}>
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-center justify-between py-3 [&::-webkit-details-marker]:hidden">
+                      <span className="flex items-center gap-2">
+                        <span aria-hidden className="text-zinc-400 transition-transform group-open:rotate-90">›</span>
+                        {e.title}
+                        <span className="text-xs text-zinc-500">{todo ? `고칠 항목 ${todo}개` : '모두 통과'}</span>
+                      </span>
+                      {measuring ? (
+                        <span className="animate-pulse text-sm text-zinc-400">측정 중…</span>
+                      ) : (
+                        <MarkIcon mark={grade(max > 0 ? (score / max) * 100 : null)} />
+                      )}
+                    </summary>
+                    <ul className="mb-3 space-y-2 border-l border-zinc-200 pl-4 text-sm dark:border-zinc-800">
+                      {rows.map(({ item, state }) => (
+                        <li key={item.code} className="flex items-start gap-2">
+                          <span className="mt-0.5 shrink-0">
+                            {item.area === 'perf' && perfPct === undefined ? (
+                              <span className="text-xs text-zinc-400">측정 중</span>
+                            ) : (
+                              <MarkIcon mark={STATE_MARK[state]} size={16} />
+                            )}
+                          </span>
+                          <span>
+                            {item.title}
+                            {(state === 'fail' || state === 'partial') && item.fix && (
+                              <span className="block text-xs text-zinc-500">{item.fix}</span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 </li>
               );
             })}

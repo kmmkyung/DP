@@ -58,6 +58,8 @@ export interface EngineResult {
   score: number;
   max: number;
   pct: number | null;
+  // 이 엔진에 걸린 채점 항목과 엔진 기준 판정 (화면에서 펼쳐 볼 때 씀). 제목·고칠 방법은 items에서 code로 찾는다
+  items: { code: string; state: ItemState }[];
 }
 
 // API가 돌려주는 최종 결과 (총점·영역별·항목별)

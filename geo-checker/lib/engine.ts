@@ -60,16 +60,24 @@ export function buildReport(
   const engines: EngineResult[] = (Object.keys(ENGINE_TITLES) as Engine[]).map((engine) => {
     let score = 0;
     let max = 0;
+    const list: EngineResult['items'] = [];
     for (const rub of RUBRIC) {
       if (rub.kind !== 'scored' || !rub.engines.includes(engine)) continue;
       const r = byCode.get(rub.code);
-      if (!r) continue;
-      const ratio = r.engineRatio && engine in r.engineRatio ? r.engineRatio[engine]! : r.ratio;
-      if (ratio === null || ratio === undefined) continue;
+      const ratio = !r ? null : r.engineRatio && engine in r.engineRatio ? (r.engineRatio[engine] ?? null) : r.ratio;
+      list.push({ code: rub.code, state: toState(ratio) });
+      if (ratio === null) continue;
       score += ratio * rub.max;
       max += rub.max;
     }
-    return { engine, title: ENGINE_TITLES[engine], score: round1(score), max, pct: max > 0 ? round1((score / max) * 100) : null };
+    return {
+      engine,
+      title: ENGINE_TITLES[engine],
+      score: round1(score),
+      max,
+      pct: max > 0 ? round1((score / max) * 100) : null,
+      items: list,
+    };
   });
 
   const sumScore = counted.reduce((s, i) => s + i.score, 0);
