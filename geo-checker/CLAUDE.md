@@ -3,7 +3,7 @@
 # GEO/SEO 검사 페이지 (geo-checker)
 
 - 프로젝트 위치: `E:\git\DP\geo-checker`
-- 마지막 갱신: 2026-12-21. **1~5단계 구현 완료.** 커밋은 아직 안 함 (DP 저장소 `rules/personal-animation` 브랜치에 추적되지 않은 상태. 어느 저장소·브랜치에 둘지 미정)
+- 마지막 갱신: 2026-12-22. **1~5단계 + 채점 기준 v2 구현 완료.** DP 저장소에 커밋되어 있음
 
 ## 1. 확정된 결정
 
@@ -11,9 +11,10 @@
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 스택              | Next.js 16 (App Router, TypeScript), Tailwind 4, cheerio 1.2. `next.config.ts`에 `cacheComponents: true`                                                                                                                                               |
 | `src/`            | 없음. 프로젝트 루트에 `app/ components/ lib/ types/`                                                                                                                                                                                                   |
-| 채점 기준         | 7개 채점 영역 + 참고 항목 2개 (4장). soijeong(https://www.soijeong.com/geo)의 영역 이름 참고                                                                                                                                                           |
+| 채점 기준         | 7개 채점 영역, 채점 항목 26개 + 참고 항목 7개 (4장, v2). soijeong(https://www.soijeong.com/geo)의 영역 이름 참고                                                                                                                                                           |
+| 네이버·구글 구분  | **축으로 따로 채점하지 않고 꼬리표로 나눠 본다** (2026-12-22 결정). 항목마다 `engines` 꼬리표(`naver`·`google`, 공통이면 둘 다). 화면의 "검색엔진별 준비도"는 꼬리표 붙은 채점 항목만 모아 비율을 따로 계산하며, 총점·영역 점수에는 영향 없음. 봇 허용 항목은 `engineRatio`로 그 엔진의 봇(Yeti·Googlebot)만 본다. 엔진 줄도 영역 줄과 같은 방식으로 펼쳐진다 |
 | GEO/SEO/AEO 3축   | **1차에서는 제외.** 2차에서 항목에 `axis` 태그를 추가하는 방식으로 검토                                                                                                                                                                                |
-| **사용자 화면**   | **7개 영역만 ○△✕로 표시.** ○ 80점 이상 / △ 40~79점 / ✕ 40점 미만 / `-` 검사 안 함. 총점·항목별 상세는 화면에 안 보여줌 (API 응답에는 남겨 둠 → 나중에 관리자 화면)                                                                                     |
+| **사용자 화면**   | **7개 영역과 검색엔진별 준비도를 ○△✕로 표시.** ○ 80점 이상 / △ 40~79점 / ✕ 40점 미만 / `-` 검사 안 함. **줄을 누르면 항목 목록이 펼쳐진다** (2026-12-22 결정, `<details>`): 실패·부분 → 해당 없음 → 통과 순, 실패·부분은 고칠 방법 한 줄, 해당 없음은 이유, 참고 항목은 감지값. 항목 점수 숫자와 총점은 여전히 화면에 안 보여줌                                                                                     |
 | 기호 표시         | 글꼴마다 크기가 달라 SVG 아이콘으로 그림. 스크린리더용 이름: 양호·보통·미흡·검사 안 함. 기호 설명과 채점 기준 버전·날짜를 목록 아래에 표시                                                                                                             |
 | **JS 실행 안 함** | 헤드리스 브라우저를 쓰지 않는다. AI 크롤러(ChatGPT·Claude 등)가 JS를 실행하지 않으므로 그들이 보는 화면 그대로 검사하는 게 GEO 목적에 맞다. 근거: Vercel "The rise of the AI crawler" (2024-12-17, https://vercel.com/blog/the-rise-of-the-ai-crawler) |
 | JS 페이지 안내    | 글자(공백 제외) 200자 미만 + `<script>` 있음 + 글자 든 h1~h3·p 없음 → 결과 위에 안내 문구. 점수와 무관. 200자는 자체 기본값                                                                                                                            |
@@ -31,6 +32,11 @@
 - 배포 환경(Vercel 등)의 함수 실행 시간 제한과 PageSpeed 45초 대기가 맞는지 확인하지 않았다.
 - 화면의 "측정 중에 다른 주소로 재검사" 경우는 실제로 눌러 보지 않았다 (최신 요청 번호만 반영하도록 코드는 있음).
 - `llms.txt`: 구글은 AI 기능에 필요 없다고 밝혔다(2026-05 가이드). 그래서 참고 항목으로만 둔다.
+- **확인됨 (2026-12-22):** 구글 AI Overviews·AI Mode는 별도 기술 요건이 없다. 색인되고 스니펫 자격이 있으면 된다. `nosnippet`·`max-snippet`은 AI Overviews의 직접 입력에서도 빼고, `Google-Extended` 차단은 Search(AI Overviews 포함)에 영향이 없다. Search Console의 "Search generative AI control"은 제외(opt-out) 설정이다. 출처: https://developers.google.com/search/docs/fundamentals/gen-ai-controls (Last updated 2026-11-24), https://developers.google.com/search/docs/appearance/ai-features
+  - 그래서 v2에 `no_nosnippet` 항목(구글 꼬리표)을 추가했다.
+- **확인됨 (2026-12-22):** 네이버 검색로봇 이름은 `Yeti`이고 `meta name="robots"`의 noindex를 따른다. AI 출처설명만 끄는 `content="nosourceinfo"`가 있다. 출처: https://searchadvisor.naver.com/guide/seo-basic-intro, https://searchadvisor.naver.com/guide/markup-structure
+  - 네이버 AI 브리핑 전용 크롤러는 공식 문서에서 찾지 못했다(제3자 가이드는 Yeti 데이터를 쓴다고 설명). 확인되지 않음.
+- **v2 채점 기준:** 후보 검토 근거는 `docs/rubric-v2-candidates.md`, 구현된 채점표는 4장 (2026-12-22).
 
 ## 3. 폴더 구조 (현재)
 
@@ -50,38 +56,50 @@ geo-checker/
 │  ├─ pagespeed.ts             # PageSpeed Insights API
 │  ├─ engine.ts                # ratio → score, 영역·총점 집계
 │  ├─ rubric.ts                # 채점표 (4장)
-│  └─ checks/                  # crawl · meta · schema · structure · image · trust
+│  └─ checks/                  # crawl · meta · schema · structure · image · trust · naver
 ├─ types/result.ts             # 타입
 └─ .env.local                  # PAGESPEED_API_KEY (git에 안 올라감)
 ```
 
-## 4. 채점표와 항목별 규칙 (확정, `lib/rubric.ts` v1 / 2026-12-21)
+## 4. 채점표와 항목별 규칙 (확정, `lib/rubric.ts` v2 / 2026-12-22)
 
-검사 함수는 `ratio`(0~1, 해당 없음은 `null`)만 돌려주고, 엔진이 `score = ratio × max`로 계산한다. 아래 기준은 이 프로젝트가 정한 것이며 구글 공식 기준이 아니다(출처를 적은 것 제외).
+검사 함수는 `ratio`(0~1, 해당 없음은 `null`)만 돌려주고, 엔진이 `score = ratio × max`로 계산한다. 아래 기준은 이 프로젝트가 정한 것이며 구글·네이버 공식 기준이 아니다(출처를 적은 것 제외). 후보 검토와 근거 원문은 `docs/rubric-v2-candidates.md`.
+꼬리표: N = 네이버, G = 구글, NG = 공통, - = 없음(참고 항목).
 
-| 영역 (배점)         | 항목             | 배점 | ratio 규칙                                                                                                                                                                                                |
-| ------------------- | ---------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 크롤링·접근 (25)    | robots.txt 존재  | 3    | 2xx → 1 / 4xx → 0 / 5xx·429 → 0 + "구글이 크롤링을 멈춤" 경고 / 연결 실패 → na                                                                                                                            |
-|                     | 주요 봇 허용     | 10   | 검색 봇 4개(Googlebot, OAI-SearchBot, Claude-SearchBot, PerplexityBot)가 이 페이지에 들어올 수 있는 비율. robots.txt 4xx → 1 / 5xx → 0 / 연결 실패 → na. **학습 봇(GPTBot, ClaudeBot) 차단은 감점 안 함** |
-|                     | noindex 없음     | 7    | meta robots·googlebot 또는 `X-Robots-Tag`에 noindex·none이 있으면 0. 대소문자 무시. 결과 문구 맨 앞에 경고                                                                                                |
-|                     | sitemap 존재     | 5    | robots.txt의 첫 `Sitemap:` 주소, 없으면 `/sitemap.xml`. 2xx이고 `<urlset>`·`<sitemapindex>`가 있으면 1. `.gz`는 2xx면 인정                                                                                |
-|                     | llms.txt         | 참고 | 있음/없음만 표시                                                                                                                                                                                          |
-| 메타·기본 태그 (15) | title            | 5    | 비어 있지 않으면 1 (길이 기준 없음). svg 안 title 제외                                                                                                                                                    |
-|                     | meta description | 5    | 비어 있지 않으면 1. name 대소문자 무시                                                                                                                                                                    |
-|                     | canonical        | 3    | `<link rel="canonical" href>` 있으면 1                                                                                                                                                                    |
-|                     | 리다이렉트 단계  | 2    | 0~1번 → 1 / 2번 → 0.5 / 3번 이상 → 0                                                                                                                                                                      |
-| JSON-LD (15)        | 존재             | 8    | `script[type=application/ld+json]` 있으면 1                                                                                                                                                               |
-|                     | 문법 유효        | 4    | 정상 개수 ÷ 전체. JSON-LD 없으면 na                                                                                                                                                                       |
-|                     | @type            | 3    | `@graph`·배열 포함 어디든 `@type` 있으면 1. JSON-LD 없으면 na                                                                                                                                             |
-| 문서 구조 (15)      | H1 하나          | 5    | 1개 → 1 / 2개 이상 → 0.5 / 0개 → 0                                                                                                                                                                        |
-|                     | 제목 계층 순서   | 4    | 단계 건너뜀 0번 → 1 / 1~2번 → 0.5 / 3번 이상 → 0. 제목 없으면 na                                                                                                                                          |
-|                     | 내부 링크        | 6    | 같은 사이트(www 무시)의 다른 페이지 링크 5개 이상 → 1 / 1~4개 → 0.5 / 0 → 0                                                                                                                               |
-| 이미지 (10)         | alt 속성         | 10   | alt 있는 비율 (`alt=""`도 인정). 이미지 없으면 na                                                                                                                                                         |
-| 신뢰 신호 (10)      | 소개 링크        | 4    | href·글자에 about·company·소개·회사 → 1 (다른 사이트 링크도 인정)                                                                                                                                         |
-|                     | 연락처           | 3    | `tel:`·`mailto:` 또는 contact·연락처·문의 링크 → 1                                                                                                                                                        |
-|                     | 브랜드명 일관성  | 3    | `og:site_name`이 title에 포함 → 1 / site_name은 있는데 불포함 → 0.5 / 없음 → 0                                                                                                                            |
-|                     | 콘텐츠 적합성    | 참고 | 항상 na ("사람이 직접 확인")                                                                                                                                                                              |
-| 성능 (10)           | 모바일 PageSpeed | 10   | **Lighthouse 성능 점수 그대로** (0.72 → 7.2점). 키 없음·429·45초 초과·측정 실패 → na                                                                                                                      |
+| 영역 (배점) | 항목 | 배점 | 꼬리표 | ratio 규칙 |
+|---|---|---|---|---|
+| 크롤링·접근 (25) | robots.txt 존재 | 3 | NG | 2xx → 1 / 4xx → 0 / 5xx·429 → 0 + "구글이 크롤링을 멈춤" 경고 / 연결 실패 → na |
+| | 주요 봇 허용 | 10 | NG | 검색 봇 5개(Googlebot, 네이버 Yeti, OAI-SearchBot, Claude-SearchBot, PerplexityBot)가 들어올 수 있는 비율. 엔진별 보기는 그 엔진의 봇만. robots.txt 4xx → 1 / 5xx → 0 / 연결 실패 → na. **학습 봇(GPTBot, ClaudeBot) 차단은 감점 안 함** |
+| | noindex 없음 | 6 | NG | meta robots·googlebot 또는 `X-Robots-Tag`에 noindex·none이 있으면 0 |
+| | nosnippet 없음 (v2) | 2 | G | meta robots·googlebot·`X-Robots-Tag`에 nosnippet 또는 max-snippet:0 → 0 / max-snippet:양수 → 0.5 / 없음·-1 → 1 |
+| | sitemap 존재 | 4 | NG | robots.txt의 첫 `Sitemap:` 주소, 없으면 `/sitemap.xml`. 2xx이고 `<urlset>`·`<sitemapindex>`가 있으면 1. `.gz`는 2xx면 인정 |
+| | llms.txt | 참고 | - | 있음/없음 |
+| | RSS 피드 (v2) | 참고 | - | `<link rel="alternate" type="application/rss+xml·atom+xml">` |
+| | 없는 주소의 404 (v2) | 참고 | - | `/geo-check-임의값-not-found` 요청 → 404·410이면 정상. SPA는 200이 흔해 점수에서 뺌 |
+| | 네이버 소유확인 태그 (v2) | 참고 | - | `meta name="naver-site-verification"`. 파일 방식은 안 보여 점수에서 뺌. **태그 이름은 공식 원문 미확인** |
+| | 네이버 AI 출처설명 (v2) | 참고 | - | meta robots에 nosourceinfo가 있으면 "끔"으로 표시. 사이트 주인의 선택이라 감점 없음 |
+| 메타·기본 태그 (20) | title | 4 | NG | 비어 있지 않으면 1. svg 안 title 제외 |
+| | meta description | 4 | NG | 비어 있지 않으면 1. name 대소문자 무시 |
+| | canonical | 3 | NG | `<link rel="canonical" href>` 있으면 1 |
+| | 리다이렉트 단계 | 2 | NG | 0~1번 → 1 / 2번 → 0.5 / 3번 이상 → 0 |
+| | 오픈그래프 (v2) | 3 | NG | og:title·og:description·og:image 중 값이 있는 비율. property·name 둘 다 인정 |
+| | 모바일 viewport (v2) | 2 | NG | width=device-width → 1 / viewport는 있는데 다른 값 → 0.5 / 없음 → 0 |
+| | 기본 주소 통일 (v2) | 2 | NG | 최종 주소가 http → 0. 아니면 반대 주소(http, www 붙이거나 뗀 https)를 요청해서 최종 주소로 리다이렉트되거나 canonical이 최종 주소를 가리키면 통일. 열리지 않는 반대 주소는 뺌. 비율 = 통일 ÷ (통일 + 따로 열림), 모두 안 열리면 1 |
+| JSON-LD (15) | 존재 | 8 | G | `script[type=application/ld+json]` 있으면 1 |
+| | 문법 유효 | 3 | G | 정상 개수 ÷ 전체. JSON-LD 없으면 na |
+| | @type | 2 | G | `@graph`·배열 포함 어디든 `@type` 있으면 1. JSON-LD 없으면 na |
+| | Organization (v2) | 2 | G | Organization 계열 @type(Corporation, LocalBusiness, ProfessionalService 등, `schema.ts`의 목록) 있으면 1. JSON-LD 없으면 na |
+| | 작성일·수정일 (v2) | 참고 | - | datePublished·dateModified 속성 |
+| 문서 구조 (12) | H1 하나 | 4 | NG | 1개 → 1 / 2개 이상 → 0.5 / 0개 → 0 |
+| | 제목 계층 순서 | 3 | NG | 단계 건너뜀 0번 → 1 / 1~2번 → 0.5 / 3번 이상 → 0. 제목 없으면 na |
+| | 내부 링크 | 5 | NG | 같은 사이트(www 무시)의 다른 페이지 링크 5개 이상 → 1 / 1~4개 → 0.5 / 0 → 0 |
+| 이미지 (8) | alt 속성 | 8 | NG | alt 있는 비율 (`alt=""`도 인정). 이미지 없으면 na |
+| 신뢰 신호 (10) | 소개 링크 | 3 | NG | href·글자에 about·company·소개·회사 → 1 |
+| | 연락처 | 3 | NG | `tel:`·`mailto:` 또는 contact·연락처·문의 링크 → 1 |
+| | 브랜드명 일관성 | 2 | NG | `og:site_name`이 title에 포함 → 1 / site_name은 있는데 불포함 → 0.5 / 없음 → 0 |
+| | 네이버 연관 채널 (v2) | 2 | N | 루트 페이지(경로 `/`)에서만 검사, 아니면 na. JSON-LD `sameAs`에 blog·smartstore·kin·chzzk.naver.com 주소가 있으면 1. 클립은 주소 형식 미확인으로 뺌 |
+| | 콘텐츠 적합성 | 참고 | - | 항상 na ("사람이 직접 확인") |
+| 성능 (10) | 실사용자 속도 (Core Web Vitals) | 10 | G | **v1.1부터 실제 사용자 데이터(CrUX)로 채점.** 모바일 `loadingExperience`(이 페이지), 없으면 `originLoadingExperience`(사이트 전체). 지표별 `category`: 좋음(FAST) 1 / 개선 필요(AVERAGE) 0.5 / 나쁨(SLOW) 0, LCP·INP·CLS 평균. INP 없으면 LCP·CLS만, LCP·CLS 중 하나라도 없으면 평가 불가 → na. Lighthouse 점수는 감지값에 참고로만. 0.5는 자체 기준 |
 
 참고 사실 (출처):
 
@@ -90,7 +108,10 @@ geo-checker/
   - 4xx는 제한 없음, 5xx는 크롤링 중단.
   - 봇 이름이 맞는 그룹만 쓰고 없으면 `*`. 같은 이름 그룹은 합침.
   - 긴 규칙이 이기고, 같은 길이면 Allow. `*`·`$` 지원, 500KiB 제한.
+- 네이버 검색로봇 `Yeti`: https://searchadvisor.naver.com/guide/seo-basic-robots — robots.txt 토큰은 `User-agent: Yeti`, robots.txt 규칙을 준수하고 파일이 없으면 전부 수집 허용으로 간주
 - AI 봇: https://developers.openai.com/api/docs/bots, support.claude.com 문서 8896518, https://docs.perplexity.ai/guides/bots, Google common crawlers
+- 성능을 실사용자 데이터로 바꾼 근거: "Core Web Vitals are used by our ranking systems" (https://developers.google.com/search/docs/appearance/page-experience), Core Web Vitals는 "measure real-world user experience" (https://developers.google.com/search/docs/appearance/core-web-vitals). PSI의 실험실 데이터는 디버깅용, 실사용 데이터가 실제 경험 (https://developers.google.com/speed/docs/insights/v5/about)
+  - **미확인:** LCP·CLS의 지표 키 이름은 공식 목록에서 못 찾아 `LARGEST_CONTENTFUL_PAINT*`·`CUMULATIVE_LAYOUT_SHIFT*` 앞부분으로 찾는다. `INTERACTION_TO_NEXT_PAINT`는 문서 예제에서 확인. 실제 API 응답으로는 아직 검증 못 함(키 없음, 429). 가짜 응답 6가지로만 확인
 - PageSpeed: https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed
   - `strategy` 기본값은 desktop이라 mobile을 명시. `category`가 없으면 performance만.
   - 점수는 `lighthouseResult.categories.performance.score`(0~1). **키 없이 호출하면 429.**
@@ -103,11 +124,12 @@ geo-checker/
 - 총점 = 전체 점수 합 ÷ 전체 max 합 × 100. 모두 na면 0 (shortcut).
 - **`/api/check`의 총점에는 성능이 빠져 있다** (성능 API 분리 때문). 6단계에서 총점을 저장할 때 두 결과를 합쳐 다시 계산할 것.
 - RUBRIC에 없는 code, 0~1 밖의 ratio, 배점 합계 ≠ 100은 개발자 실수라 `throw`.
+- 엔진별 준비도(`engines`): 꼬리표가 붙은 채점 항목 중 na가 아닌 것만 모아 점수 합 ÷ 배점 합. 항목의 `engineRatio`에 그 엔진 값이 있으면 그것을 쓴다. 꼬리표는 4장 표 참고 (G: JSON-LD 4개·nosnippet·성능, N: 네이버 연관 채널, 참고 항목은 없음, 나머지는 공통). 성능은 화면에서 도착한 뒤 구글 쪽에 더한다.
 - Report에는 기준 버전·날짜, `loadMs`(메인 HTML 가져오기 시간), `finalUrl`, `jsRendered`가 들어간다.
 
 ## 6. API 흐름과 주의점
 
-`/api/check` 흐름: URL 검증 → 메인 HTML(10초, 5MB, 리다이렉트 5번) → robots.txt·llms.txt 동시에 → sitemap → 채점 → JSON.
+`/api/check` 흐름: URL 검증 → 메인 HTML(10초, 5MB, 리다이렉트 5번) → robots.txt·llms.txt·없는 주소(404 확인)·반대 주소 2개(http, www)를 동시에 → sitemap → 채점 → JSON. 부가 요청은 모두 `fetchText`라 주소 검증(SSRF)·5초·512KB 제한을 거친다. 실측 0.2~6초(5개 사이트).
 `/api/pagespeed`: URL 검증 → PageSpeed(45초). 화면은 `/api/check` 결과의 최종 주소로 호출한다(가져오기 실패 사이트에 API 사용량을 쓰지 않음).
 
 - HTML 파싱은 서버에서 cheerio로 한다 (브라우저는 CORS 때문에 다른 사이트를 못 가져옴).

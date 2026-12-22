@@ -4,8 +4,9 @@ import { isAllowed, type Robots } from '@/lib/robots';
 import type { CheckResult } from '@/types/result';
 
 // AI 검색에 사이트를 노출하는 봇. 학습용(GPTBot·ClaudeBot)은 차단해도 감점하지 않는다 (4단계 결정)
-// 출처: developers.openai.com/api/docs/bots, support.claude.com 8896518, docs.perplexity.ai/guides/bots, Google common crawlers
-export const SEARCH_BOTS = ['Googlebot', 'OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'];
+// 출처: developers.openai.com/api/docs/bots, support.claude.com 8896518, docs.perplexity.ai/guides/bots, Google common crawlers,
+//       네이버 검색로봇 Yeti: https://searchadvisor.naver.com/guide/seo-basic-robots ("User-agent: Yeti")
+export const SEARCH_BOTS = ['Googlebot', 'Yeti', 'OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'];
 
 const is5xx = (r: FetchResult) => r.status >= 500 || r.status === 429;
 
@@ -37,7 +38,7 @@ export function checkRobotsExists(robotsRes: FetchResult | null): CheckResult {
   };
 }
 
-// 이 페이지(path)에 검색 봇 4개가 들어올 수 있는 비율
+// 이 페이지(path)에 검색 봇(SEARCH_BOTS)이 들어올 수 있는 비율
 export function checkBotsAllowed(robotsRes: FetchResult | null, robots: Robots | null, path: string): CheckResult {
   const code = 'bots_allowed';
   if (!robotsRes) {
@@ -47,6 +48,7 @@ export function checkBotsAllowed(robotsRes: FetchResult | null, robots: Robots |
     return {
       code,
       ratio: 0,
+      engineRatio: { google: 0, naver: 0 },
       detected: `robots.txt 서버 오류 (HTTP ${robotsRes.status})`,
       message: 'robots.txt 서버 오류 때문에 검색 봇이 들어오지 못할 수 있습니다.',
       fix: 'robots.txt가 200으로 응답하도록 서버를 고치세요.',
@@ -58,6 +60,8 @@ export function checkBotsAllowed(robotsRes: FetchResult | null, robots: Robots |
   return {
     code,
     ratio: allowed / SEARCH_BOTS.length,
+    // 엔진별 보기에서는 그 엔진의 검색 봇만 본다 (다른 AI 봇이 막혀도 네이버·구글 준비도는 깎이지 않음)
+    engineRatio: { google: blocked.includes('Googlebot') ? 0 : 1, naver: blocked.includes('Yeti') ? 0 : 1 },
     detected: blocked.length ? `차단: ${blocked.join(', ')}` : `${SEARCH_BOTS.length}개 모두 허용`,
     message: blocked.length ? 'AI·검색 봇 일부가 이 페이지에 들어올 수 없습니다.' : '주요 검색 봇이 모두 들어올 수 있습니다.',
     fix: blocked.length ? `robots.txt에서 ${blocked.join(', ')}에 대한 Disallow를 확인하세요.` : '',
@@ -129,4 +133,60 @@ export function checkNoIndex($: CheerioAPI, headers: Headers): CheckResult {
     };
   }
   return { code: 'no_noindex', ratio: 1, detected: '차단 없음', message: 'noindex 차단이 없습니다.', fix: '' };
+}
+
+// 구글: nosnippet·max-snippet은 AI 개요·AI 모드의 직접 입력에서도 뺀다
+// 출처: https://developers.google.com/search/docs/fundamentals/gen-ai-controls
+// nosnippet 또는 max-snippet:0 → 0 (스니펫 없음) / max-snippet:양수 → 0.5 (길이 제한) / 없음·-1(제한 없음) → 1
+export function checkNoSnippet($: CheerioAPI, headers: Headers): CheckResult {
+  const rules: string[] = [];
+  $('meta[name]').each((_, el) => {
+    const name = ($(el).attr('name') ?? '').toLowerCase();
+    if (name === 'robots' || name === 'googlebot') rules.push($(el).attr('content') ?? '');
+  });
+  // 헤더는 봇 이름이 없거나 googlebot일 때만 (noindex 검사와 같은 방식)
+  const header = headers.get('x-robots-tag') ?? '';
+  for (const part of header.split(',')) {
+    const m = part.trim().match(/^([\w-]+)\s*:\s*(.+)$/);
+    if (!m || /^(max-snippet|max-image-preview|max-video-preview|unavailable_after)$/i.test(m[1])) rules.push(part);
+    else if (m[1].toLowerCase() === 'googlebot') rules.push(m[2]);
+  }
+  const all = rules.join(',');
+  const max = all.match(/max-snippet\s*:\s*(-?\d+)/i);
+  if (/\bnosnippet\b/i.test(all) || (max && Number(max[1]) === 0)) {
+    return {
+      code: 'no_nosnippet',
+      ratio: 0,
+      detected: /\bnosnippet\b/i.test(all) ? 'nosnippet' : 'max-snippet:0',
+      message: '검색 결과 요약(스니펫)이 막혀 있어 구글 AI 개요의 재료로 쓰이지 않습니다.',
+      fix: '공개할 페이지라면 robots 메타 태그와 X-Robots-Tag에서 nosnippet·max-snippet:0을 지우세요.',
+    };
+  }
+  if (max && Number(max[1]) > 0) {
+    return {
+      code: 'no_nosnippet',
+      ratio: 0.5,
+      detected: `max-snippet:${max[1]}`,
+      message: '검색 결과 요약 길이가 제한되어 있습니다.',
+      fix: '꼭 필요한 제한이 아니라면 max-snippet을 지우거나 -1(제한 없음)로 바꾸세요.',
+    };
+  }
+  return { code: 'no_nosnippet', ratio: 1, detected: '제한 없음', message: '스니펫 제한이 없습니다.', fix: '' };
+}
+
+// 참고 항목: 없는 주소에 404·410을 주는지. 200이면 구글 Search Console에 soft 404로 나올 수 있다
+// 출처: https://developers.google.com/crawling/docs/troubleshooting/http-status-codes
+export function checkSoft404(res: FetchResult | null, probeUrl: string): CheckResult {
+  const code = 'soft_404';
+  if (!res) return { code, ratio: null, detected: '', message: '없는 주소를 요청했지만 응답이 없어 확인하지 못했습니다.', fix: '' };
+  const ok = res.status === 404 || res.status === 410;
+  return {
+    code,
+    ratio: ok ? 1 : 0,
+    detected: `${new URL(probeUrl).pathname} → HTTP ${res.status}`,
+    message: ok
+      ? '참고 항목입니다. 없는 주소에 404를 정상으로 줍니다.'
+      : '참고 항목입니다. 없는 주소에도 404가 아닌 응답을 줍니다. 앱처럼 화면을 그리는 사이트는 흔한 경우라 점수에는 넣지 않습니다.',
+    fix: '',
+  };
 }

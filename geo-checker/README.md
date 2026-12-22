@@ -7,17 +7,19 @@ URL을 입력하면 검색엔진과 AI 크롤러(ChatGPT·Claude 등) 관점에�
 
 | 영역 | 배점 | 보는 것 |
 |---|---|---|
-| 크롤링·접근 | 25 | robots.txt, 검색 봇 4개 허용 여부, noindex, sitemap (llms.txt는 참고) |
-| 메타·기본 태그 | 15 | title, meta description, canonical, 리다이렉트 단계 |
-| JSON-LD | 15 | 존재, 문법, `@type` (Microdata·RDFa는 인정하지 않음) |
-| 문서 구조 | 15 | H1 개수, 제목 계층 순서, 내부 링크 |
-| 이미지 | 10 | alt 속성 비율 |
-| 신뢰 신호 | 10 | 소개 페이지 링크, 연락처, 브랜드명 일관성 |
-| 성능 | 10 | 모바일 PageSpeed(Lighthouse) 점수 |
+| 크롤링·접근 | 25 | robots.txt, 검색 봇 5개 허용 여부(네이버 Yeti 포함), noindex, nosnippet, sitemap (llms.txt·RSS·404 응답·네이버 소유확인·네이버 AI 출처설명은 참고) |
+| 메타·기본 태그 | 20 | title, meta description, canonical, 리다이렉트 단계, 오픈그래프, 모바일 viewport, 기본 주소 통일(https·www) |
+| JSON-LD | 15 | 존재, 문법, `@type`, Organization (작성일·수정일은 참고. Microdata·RDFa는 인정하지 않음) |
+| 문서 구조 | 12 | H1 개수, 제목 계층 순서, 내부 링크 |
+| 이미지 | 8 | alt 속성 비율 |
+| 신뢰 신호 | 10 | 소개 페이지 링크, 연락처, 브랜드명 일관성, 네이버 연관 채널 |
+| 성능 | 10 | 실제 사용자 속도 (모바일 Core Web Vitals: LCP·INP·CLS). 방문자가 적어 데이터가 없으면 `-` |
 
+- 영역 아래에 **검색엔진별 준비도**(네이버·구글)를 따로 보여 줍니다.
+- 영역·엔진 줄을 누르면 해당 항목과 고칠 방법이 펼쳐집니다. 해당 엔진에 관련된 항목만 모아 계산하고, 공통 항목은 양쪽에 들어갑니다. 총점에는 영향이 없습니다.
 - 판정 기준: ○ 80점 이상 / △ 40~79점 / ✕ 40점 미만 / `-` 검사 안 함
 - 검사 대상이 없는 항목(예: 이미지가 없는 페이지의 alt)은 점수 계산에서 빠집니다.
-- 항목별 채점 규칙과 근거는 `lib/rubric.ts`와 `lib/checks/`에 있습니다. 채점 기준 버전은 v1(2026-12-21)입니다.
+- 항목별 채점 규칙과 근거는 `lib/rubric.ts`와 `lib/checks/`에 있습니다. 채점 기준 버전은 v2(2026-12-22)입니다.
 
 ### 검사 방식
 
@@ -54,7 +56,7 @@ PAGESPEED_API_KEY=발급받은키
 
 | 경로 | 요청 | 응답 |
 |---|---|---|
-| `POST /api/check` | `{ "url": "https://example.com" }` | `Report` (`types/result.ts`): 영역별·항목별 점수와 근거. 성능은 na |
+| `POST /api/check` | `{ "url": "https://example.com" }` | `Report` (`types/result.ts`): 영역별·항목별 점수와 근거, 검색엔진별 준비도(`engines`: 네이버·구글). 성능은 na |
 | `POST /api/pagespeed` | `{ "url": "https://example.com/" }` | 성능 항목 하나 (`CheckResult`) |
 
 실패하면 `{ "error": "메시지" }`와 함께 상태 코드가 옵니다.
@@ -93,7 +95,7 @@ types/result.ts            타입
   - 리다이렉트할 때마다, 그리고 robots.txt에 적힌 사이트맵 주소도 다시 검사합니다.
 - **가져오기 제한**
   - 메인 페이지: 10초, 5MB, 리다이렉트 최대 5번
-  - 부가 파일(robots.txt, sitemap, llms.txt): 5초, 앞 512KB만 읽음
+  - 부가 요청(robots.txt, sitemap, llms.txt, 주소 통일 확인용 http·www 주소, 404 확인용 없는 주소): 5초, 앞 512KB만 읽음
 - **원본 보관 안 함:** 가져온 HTML은 저장하지 않습니다.
 
 ## 한계와 공개 전 할 일
