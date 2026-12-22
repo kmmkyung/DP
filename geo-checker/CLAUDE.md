@@ -12,6 +12,7 @@
 | 스택              | Next.js 16 (App Router, TypeScript), Tailwind 4, cheerio 1.2. `next.config.ts`에 `cacheComponents: true`                                                                                                                                               |
 | `src/`            | 없음. 프로젝트 루트에 `app/ components/ lib/ types/`                                                                                                                                                                                                   |
 | 채점 기준         | 7개 채점 영역 + 참고 항목 2개 (4장). soijeong(https://www.soijeong.com/geo)의 영역 이름 참고                                                                                                                                                           |
+| 네이버·구글 구분  | **축으로 따로 채점하지 않고 꼬리표로 나눠 본다** (2026-12-22 결정). 항목마다 `engines` 꼬리표(`naver`·`google`, 공통이면 둘 다). 화면의 "검색엔진별 준비도"는 꼬리표 붙은 채점 항목만 모아 비율을 따로 계산하며, 총점·영역 점수에는 영향 없음. 봇 허용 항목은 `engineRatio`로 그 엔진의 봇(Yeti·Googlebot)만 본다 |
 | GEO/SEO/AEO 3축   | **1차에서는 제외.** 2차에서 항목에 `axis` 태그를 추가하는 방식으로 검토                                                                                                                                                                                |
 | **사용자 화면**   | **7개 영역만 ○△✕로 표시.** ○ 80점 이상 / △ 40~79점 / ✕ 40점 미만 / `-` 검사 안 함. 총점·항목별 상세는 화면에 안 보여줌 (API 응답에는 남겨 둠 → 나중에 관리자 화면)                                                                                     |
 | 기호 표시         | 글꼴마다 크기가 달라 SVG 아이콘으로 그림. 스크린리더용 이름: 양호·보통·미흡·검사 안 함. 기호 설명과 채점 기준 버전·날짜를 목록 아래에 표시                                                                                                             |
@@ -109,6 +110,7 @@ geo-checker/
 - 총점 = 전체 점수 합 ÷ 전체 max 합 × 100. 모두 na면 0 (shortcut).
 - **`/api/check`의 총점에는 성능이 빠져 있다** (성능 API 분리 때문). 6단계에서 총점을 저장할 때 두 결과를 합쳐 다시 계산할 것.
 - RUBRIC에 없는 code, 0~1 밖의 ratio, 배점 합계 ≠ 100은 개발자 실수라 `throw`.
+- 엔진별 준비도(`engines`): 꼬리표가 붙은 채점 항목 중 na가 아닌 것만 모아 점수 합 ÷ 배점 합. 항목의 `engineRatio`에 그 엔진 값이 있으면 그것을 쓴다. 꼬리표: JSON-LD 3개·PageSpeed는 구글만, 참고 항목은 없음, 나머지는 공통. 성능은 화면에서 도착한 뒤 구글 쪽에 더한다.
 - Report에는 기준 버전·날짜, `loadMs`(메인 HTML 가져오기 시간), `finalUrl`, `jsRendered`가 들어간다.
 
 ## 6. API 흐름과 주의점

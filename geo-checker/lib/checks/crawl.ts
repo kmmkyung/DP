@@ -48,6 +48,7 @@ export function checkBotsAllowed(robotsRes: FetchResult | null, robots: Robots |
     return {
       code,
       ratio: 0,
+      engineRatio: { google: 0, naver: 0 },
       detected: `robots.txt 서버 오류 (HTTP ${robotsRes.status})`,
       message: 'robots.txt 서버 오류 때문에 검색 봇이 들어오지 못할 수 있습니다.',
       fix: 'robots.txt가 200으로 응답하도록 서버를 고치세요.',
@@ -59,6 +60,8 @@ export function checkBotsAllowed(robotsRes: FetchResult | null, robots: Robots |
   return {
     code,
     ratio: allowed / SEARCH_BOTS.length,
+    // 엔진별 보기에서는 그 엔진의 검색 봇만 본다 (다른 AI 봇이 막혀도 네이버·구글 준비도는 깎이지 않음)
+    engineRatio: { google: blocked.includes('Googlebot') ? 0 : 1, naver: blocked.includes('Yeti') ? 0 : 1 },
     detected: blocked.length ? `차단: ${blocked.join(', ')}` : `${SEARCH_BOTS.length}개 모두 허용`,
     message: blocked.length ? 'AI·검색 봇 일부가 이 페이지에 들어올 수 없습니다.' : '주요 검색 봇이 모두 들어올 수 있습니다.',
     fix: blocked.length ? `robots.txt에서 ${blocked.join(', ')}에 대한 Disallow를 확인하세요.` : '',

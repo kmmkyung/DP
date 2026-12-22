@@ -1,5 +1,5 @@
-import type { AreaCode, AreaResult, CheckResult, ItemState, Report, ResultItem } from '@/types/result';
-import { AREA_TITLES, RUBRIC, RUBRIC_DATE, RUBRIC_VERSION } from '@/lib/rubric';
+import type { AreaCode, AreaResult, CheckResult, Engine, EngineResult, ItemState, Report, ResultItem } from '@/types/result';
+import { AREA_TITLES, ENGINE_TITLES, RUBRIC, RUBRIC_DATE, RUBRIC_VERSION } from '@/lib/rubric';
 
 // 소수 첫째 자리 반올림 (부동소수점 오차가 화면에 나오지 않게)
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -20,8 +20,9 @@ export function buildReport(
   // 검사 함수 쪽 실수(오타 code, 범위 밖 ratio)는 개발자 실수이므로 바로 멈춘다
   for (const r of results) {
     if (!RUBRIC.some((i) => i.code === r.code)) throw new Error(`RUBRIC에 없는 code: ${r.code}`);
-    if (r.ratio !== null && (r.ratio < 0 || r.ratio > 1)) {
-      throw new Error(`ratio는 0~1이어야 합니다: ${r.code}=${r.ratio}`);
+    const ratios = [r.ratio, ...Object.values(r.engineRatio ?? {})];
+    if (ratios.some((v) => v != null && (v < 0 || v > 1))) {
+      throw new Error(`ratio는 0~1이어야 합니다: ${r.code}`);
     }
   }
 
@@ -54,6 +55,23 @@ export function buildReport(
     };
   });
 
+  // 엔진별 보기: 꼬리표 붙은 채점 항목만 모은다. 항목에 엔진별 결과(engineRatio)가 있으면 그것을 쓴다.
+  // 총점·영역 점수와는 따로 계산하므로 공통 항목이 양쪽에 들어가도 두 번 세지 않는다
+  const engines: EngineResult[] = (Object.keys(ENGINE_TITLES) as Engine[]).map((engine) => {
+    let score = 0;
+    let max = 0;
+    for (const rub of RUBRIC) {
+      if (rub.kind !== 'scored' || !rub.engines.includes(engine)) continue;
+      const r = byCode.get(rub.code);
+      if (!r) continue;
+      const ratio = r.engineRatio && engine in r.engineRatio ? r.engineRatio[engine]! : r.ratio;
+      if (ratio === null || ratio === undefined) continue;
+      score += ratio * rub.max;
+      max += rub.max;
+    }
+    return { engine, title: ENGINE_TITLES[engine], score: round1(score), max, pct: max > 0 ? round1((score / max) * 100) : null };
+  });
+
   const sumScore = counted.reduce((s, i) => s + i.score, 0);
   const sumMax = counted.reduce((s, i) => s + i.max, 0);
 
@@ -64,6 +82,7 @@ export function buildReport(
     // shortcut: 모든 항목이 na면 0점으로 둔다. 3단계에서 "채점 불가" 표시가 필요하면 null 허용으로 바꿀 것
     total: sumMax > 0 ? round1((sumScore / sumMax) * 100) : 0,
     areas,
+    engines,
     items,
     loadMs: info.loadMs,
     jsRendered: info.jsRendered,

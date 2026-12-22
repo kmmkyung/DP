@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { AreaResult, CheckResult, Report } from '@/types/result';
+import type { AreaResult, CheckResult, EngineResult, Report } from '@/types/result';
 
 type Mark = 'good' | 'mid' | 'bad' | 'none';
 
@@ -51,6 +51,9 @@ export default function Checker() {
   const [checkedUrl, setCheckedUrl] = useState('');
   const [rubric, setRubric] = useState<Report['rubric'] | null>(null);
   const [jsRendered, setJsRendered] = useState(false);
+  const [engines, setEngines] = useState<EngineResult[]>([]);
+  // 성능 항목 배점과 엔진 꼬리표. 성능은 따로 도착하므로 엔진별 비율에 나중에 더한다
+  const [perfItem, setPerfItem] = useState<{ max: number; engines: string[] }>({ max: 0, engines: [] });
   // 성능 영역 점수: undefined = 측정 중, null = 측정 못 함
   const [perfPct, setPerfPct] = useState<number | null | undefined>(undefined);
   // 성능 측정 중에 다른 주소를 검사하면 이전 결과가 늦게 도착해도 무시하기 위한 번호
@@ -97,6 +100,9 @@ export default function Checker() {
       setCheckedUrl(report.finalUrl);
       setRubric(report.rubric);
       setJsRendered(report.jsRendered);
+      setEngines(report.engines);
+      const p = report.items.find((i) => i.area === 'perf');
+      setPerfItem({ max: p?.max ?? 0, engines: p?.engines ?? [] });
       loadPerf(report.finalUrl, id); // 기다리지 않음 → 다른 영역을 먼저 보여준다
     } catch {
       setError('서버에 연결할 수 없습니다.');
@@ -163,6 +169,36 @@ export default function Checker() {
                 <li key={a.area} className="flex items-center justify-between py-3">
                   <span>{a.title}</span>
                   <MarkIcon mark={grade(isPerf ? (perfPct ?? null) : a.pct)} />
+                </li>
+              );
+            })}
+          </ul>
+
+          <h3 className="mt-8 mb-1 text-sm font-medium">검색엔진별 준비도</h3>
+          <p className="mb-2 text-xs text-zinc-500">
+            위 항목 중 해당 검색엔진에 관련된 것만 모아 본 결과입니다. 두 엔진에 공통인 항목은 양쪽에 함께 들어갑니다.
+          </p>
+          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {engines.map((e) => {
+              const hasPerf = perfItem.engines.includes(e.engine) && perfItem.max > 0;
+              if (hasPerf && perfPct === undefined) {
+                return (
+                  <li key={e.engine} className="flex items-center justify-between py-3">
+                    <span>{e.title}</span>
+                    <span className="animate-pulse text-sm text-zinc-400">측정 중…</span>
+                  </li>
+                );
+              }
+              // 성능을 측정했으면 그 점수를 더해 다시 계산한다. 측정 못 했으면 성능은 빼고 본다
+              let { score, max } = e;
+              if (hasPerf && typeof perfPct === 'number') {
+                score += (perfPct / 100) * perfItem.max;
+                max += perfItem.max;
+              }
+              return (
+                <li key={e.engine} className="flex items-center justify-between py-3">
+                  <span>{e.title}</span>
+                  <MarkIcon mark={grade(max > 0 ? (score / max) * 100 : null)} />
                 </li>
               );
             })}

@@ -15,6 +15,7 @@ URL을 입력하면 검색엔진과 AI 크롤러(ChatGPT·Claude 등) 관점에�
 | 신뢰 신호 | 10 | 소개 페이지 링크, 연락처, 브랜드명 일관성 |
 | 성능 | 10 | 모바일 PageSpeed(Lighthouse) 점수 |
 
+- 영역 아래에 **검색엔진별 준비도**(네이버·구글)를 따로 보여 줍니다. 해당 엔진에 관련된 항목만 모아 계산하고, 공통 항목은 양쪽에 들어갑니다. 총점에는 영향이 없습니다.
 - 판정 기준: ○ 80점 이상 / △ 40~79점 / ✕ 40점 미만 / `-` 검사 안 함
 - 검사 대상이 없는 항목(예: 이미지가 없는 페이지의 alt)은 점수 계산에서 빠집니다.
 - 항목별 채점 규칙과 근거는 `lib/rubric.ts`와 `lib/checks/`에 있습니다. 채점 기준 버전은 v1(2026-12-21)입니다.
@@ -54,7 +55,7 @@ PAGESPEED_API_KEY=발급받은키
 
 | 경로 | 요청 | 응답 |
 |---|---|---|
-| `POST /api/check` | `{ "url": "https://example.com" }` | `Report` (`types/result.ts`): 영역별·항목별 점수와 근거. 성능은 na |
+| `POST /api/check` | `{ "url": "https://example.com" }` | `Report` (`types/result.ts`): 영역별·항목별 점수와 근거, 검색엔진별 준비도(`engines`: 네이버·구글). 성능은 na |
 | `POST /api/pagespeed` | `{ "url": "https://example.com/" }` | 성능 항목 하나 (`CheckResult`) |
 
 실패하면 `{ "error": "메시지" }`와 함께 상태 코드가 옵니다.
