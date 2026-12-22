@@ -35,6 +35,7 @@
   - 그래서 지금 `no_noindex`는 `nosnippet`·`max-snippet`을 보지 않는다. AIO 항목을 만들 때 추가 후보.
 - **확인됨 (2026-12-22):** 네이버 검색로봇 이름은 `Yeti`이고 `meta name="robots"`의 noindex를 따른다. AI 출처설명만 끄는 `content="nosourceinfo"`가 있다. 출처: https://searchadvisor.naver.com/guide/seo-basic-intro, https://searchadvisor.naver.com/guide/markup-structure
   - 네이버 AI 브리핑 전용 크롤러는 공식 문서에서 찾지 못했다(제3자 가이드는 Yeti 데이터를 쓴다고 설명). 확인되지 않음.
+- **v2 채점 기준 후보표(초안):** `docs/rubric-v2-candidates.md`. 배점안과 남은 결정 4가지가 정리돼 있다. 확정 전까지 `lib/rubric.ts`는 v1.
 
 ## 3. 폴더 구조 (현재)
 
