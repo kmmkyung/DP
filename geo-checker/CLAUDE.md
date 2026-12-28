@@ -116,7 +116,8 @@ geo-checker/
 - 네이버 검색로봇 `Yeti`: https://searchadvisor.naver.com/guide/seo-basic-robots — robots.txt 토큰은 `User-agent: Yeti`, robots.txt 규칙을 준수하고 파일이 없으면 전부 수집 허용으로 간주
 - AI 봇: https://developers.openai.com/api/docs/bots, support.claude.com 문서 8896518, https://docs.perplexity.ai/guides/bots, Google common crawlers
 - 성능을 실사용자 데이터로 바꾼 근거: "Core Web Vitals are used by our ranking systems" (https://developers.google.com/search/docs/appearance/page-experience), Core Web Vitals는 "measure real-world user experience" (https://developers.google.com/search/docs/appearance/core-web-vitals). PSI의 실험실 데이터는 디버깅용, 실사용 데이터가 실제 경험 (https://developers.google.com/speed/docs/insights/v5/about)
-  - **미확인:** LCP·CLS의 지표 키 이름은 공식 목록에서 못 찾아 `LARGEST_CONTENTFUL_PAINT*`·`CUMULATIVE_LAYOUT_SHIFT*` 앞부분으로 찾는다. `INTERACTION_TO_NEXT_PAINT`는 문서 예제에서 확인. 실제 API 응답으로는 아직 검증 못 함(키 없음, 429). 가짜 응답 6가지로만 확인. 2026-12-28 재조사에서도 LCP·CLS 키와 `category` 전체 값(문서 예제엔 FAST·SLOW만)은 공식 문서에서 못 찾음
+  - **실제 응답으로 확인 (2026-12-28, 형님 PC):** nextjs.org → "이 페이지 실사용자 모바일 · LCP 좋음, INP 좋음, CLS 좋음", ratio 1, 15.6초. 앞부분 일치 방식으로 LCP·CLS를 찾았다. `category` 값 중 AVERAGE·SLOW는 실제 응답에서 아직 못 봄.
+  - 키 이름은 공식 목록에서 못 찾아 `LARGEST_CONTENTFUL_PAINT*`·`CUMULATIVE_LAYOUT_SHIFT*` 앞부분으로 찾는다. `INTERACTION_TO_NEXT_PAINT`는 문서 예제에서 확인. 실제 API 응답으로는 아직 검증 못 함(키 없음, 429). 가짜 응답 6가지로만 확인. 2026-12-28 재조사에서도 LCP·CLS 키와 `category` 전체 값(문서 예제엔 FAST·SLOW만)은 공식 문서에서 못 찾음
   - **주의 (2026-12-28 확인):** PSI 문서에 "We plan to discontinue including real-world data from the Chrome User Experience Report in this API"라고 되어 있다. 대신 CrUX API·CrUX History API를 권한다. 날짜는 없음. 성능 채점이 이 데이터에 기대므로 언젠가 CrUX API로 옮겨야 한다. 출처: https://developers.google.com/speed/docs/insights/v5/get-started
 - PageSpeed: https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed
   - `strategy` 기본값은 desktop이라 mobile을 명시. `category`가 없으면 performance만.
@@ -142,7 +143,7 @@ geo-checker/
 - **SSRF 방어:**
   - http/https만 허용하고, 아이디·비밀번호가 든 URL은 거절.
   - DNS로 바꾼 IP 전부를 내부 대역(사설망·루프백·링크로컬·CGNAT·멀티캐스트, IPv4-mapped IPv6 포함)과 대조.
-  - 리다이렉트 목적지와 robots.txt의 Sitemap 주소도 다시 검증.
+  - 리다이렉트 목적지와 robots.txt의 Sitemap 주소도 다시 검증. 리다이렉트 차단은 가짜 302 응답(→ 127.0.0.1, 169.254.169.254, [::1])으로 확인: 내부 주소로는 요청 자체가 나가지 않음(2026-12-28). 도메인 → 내부 IP 차단은 형님 PC에서 `localtest.me`로 확인
 - 부가 요청(robots·sitemap·llms·404 확인·http/www 주소)은 5초 제한, 앞 512KB만 읽는다. 404·5xx는 에러가 아니라 상태 코드로 판정.
 - 401·403·429면 "사이트가 자동 검사를 막고 있어 확인할 수 없습니다" 안내 (NYT·쿠팡 등).
 - 에러: 사용자·외부 문제는 `CheckError`(400/502/504) + 메시지. 그 밖은 500 + 일반 문구, 서버 로그에만 상세.
@@ -179,7 +180,7 @@ geo-checker/
 | 4-3  | 모바일 PageSpeed (별도 API)                                  | ✅      |
 | 5    | 화면 (입력 폼, ○△✕, 기호 설명, JS 페이지 안내, 봇 차단 안내) | ✅      |
 | 5-1  | 네이버 Yeti, 검색엔진별 준비도(꼬리표), 눌러서 펼치기         | ✅      |
-| 5-2  | 성능을 실사용자 CrUX로 (v1.1). 실제 API 응답 검증은 남음      | ✅ / ⏳ |
+| 5-2  | 성능을 실사용자 CrUX로 (v1.1). 실제 API 응답 확인(2026-12-28) | ✅      |
 | 5-3  | 채점 기준 v2 (채점 6개·참고 5개 추가)                        | ✅      |
 | 6    | DB, 동의 저장, 집계 페이지, 처리방침, 2차 `axis` 태그        | ⬜ 이후 |
 
@@ -188,6 +189,8 @@ geo-checker/
 - DNS rebinding 방어. undici dispatcher의 `connect.lookup`에서 같은 내부 IP 검사를 할 것 (`lib/validateUrl.ts`).
 - IP별 하루 호출 제한. `/api/check`와 `/api/pagespeed` 모두 해당. `/api/pagespeed`는 누구나 호출해 API 키 사용량을 쓸 수 있다.
 - 포트 제한 없음. `https://example.com:8443` 요청 시 실제로 접속을 시도함을 확인(2026-12-27).
+
+- **의존성 취약점 (2026-12-28 `npm audit`):** 9건(high 8, moderate 1), 전부 cheerio 1.2.0(최신)이 끌어오는 parse5·domutils·htmlparser2·css-what. 우리는 아무 사이트의 HTML을 파싱하므로 **아주 깊게 중첩된 문서로 CPU를 묶는 DoS 항목(domutils GHSA-42h4-gpjh-8xhf, parse5 GHSA-wp8c-jm64-5g84)은 해당된다.** css-what 주입 항목은 선택자를 코드에 고정해 쓰므로 영향이 작다. `npm audit fix --force`는 cheerio를 0.22로 내리므로 쓰지 말 것. 고친 버전(domutils 4.1.2, htmlparser2 12, parse5 8.1.1)은 나와 있어 `overrides`로 올리는 방법이 있지만 메이저 버전이 달라 테스트가 필요하다.
 
 **알려진 한계** (`shortcut:` 주석):
 
