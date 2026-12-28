@@ -68,3 +68,44 @@
 - 배포 방법: 기존 MariaDB 서버에 함께 올릴지, Vercel 같은 서버리스로 갈지
     - MariaDB와 아이티이지를 쓰고 있는 것은 알지만, 호스팅만 쓰는지 서버까지 쓰는지, Node.js로 돌릴 수 있는지는 아직 모릅니다.
 - 검사 기록 저장: 다른 검사 사이트처럼 검사한 회사의 정보(이메일·회사명)를 받아 저장할지. 받는다면 개인정보 동의서와 처리방침이 필요합니다.
+
+## 6. 파일 구조
+
+Next.js 16(App Router, TypeScript)으로 만들었고, 프로젝트 루트에 바로 `app/ components/ lib/ types/` 폴더를 둡니다.
+
+```
+geo-checker/
+├─ app/
+│  ├─ page.tsx               # 첫 화면 (검사 화면 하나)
+│  ├─ layout.tsx             # 공통 틀, 페이지 제목
+│  ├─ globals.css            # 공통 스타일 (Tailwind)
+│  └─ api/
+│     ├─ check/route.ts      # 검사 API: 주소 검증 → 사이트 읽기 → 채점
+│     └─ pagespeed/route.ts  # 성능 API: 구글 PageSpeed 호출 (10~45초)
+├─ components/
+│  └─ Checker.tsx            # 입력창, ○△✕ 결과, 펼치는 항목 목록
+├─ lib/
+│  ├─ validateUrl.ts         # 주소 검증, 내부망 접속 차단
+│  ├─ fetchHtml.ts           # 사이트 HTML·부가 파일 가져오기
+│  ├─ robots.ts              # robots.txt 해석
+│  ├─ pagespeed.ts           # 실제 방문자 속도(Core Web Vitals) 채점
+│  ├─ rubric.ts              # 채점표: 항목, 배점, 네이버·구글 구분
+│  ├─ engine.ts              # 점수 계산: 영역별, 엔진별, 총점
+│  └─ checks/                # 영역별 검사
+│     ├─ crawl.ts            # 크롤링·접근
+│     ├─ meta.ts             # 메타·기본 태그
+│     ├─ schema.ts           # JSON-LD
+│     ├─ structure.ts        # 문서 구조
+│     ├─ image.ts            # 이미지
+│     ├─ trust.ts            # 신뢰 신호
+│     └─ naver.ts            # 네이버 전용 항목
+├─ types/
+│  └─ result.ts              # 검사 결과 데이터 형식
+├─ docs/
+│  ├─ report.md              # 이 보고서
+│  ├─ test-checklist.md      # 검사 목록 (기대 결과, 확인 여부)
+│  └─ rubric-v2-candidates.md  # 채점 기준 v2 검토 근거
+├─ CLAUDE.md                 # 개발 기록: 결정 사항, 채점 규칙, 출처
+├─ README.md                 # 실행 방법과 기능 소개
+└─ .env.local                # PageSpeed API 키 (저장소에 안 올라감)
+```
