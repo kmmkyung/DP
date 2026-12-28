@@ -32,7 +32,7 @@
 - PageSpeed 응답 시간은 공식 문서에 없다. 실측: example.com 0.8초, nextjs.org 10초, naver.com 43초.
 - **배포 방식 미정 (2026-12-27 검토).** Next.js는 Node.js 서버·Docker·어댑터(Vercel 등)로 배포할 수 있다(`node_modules/next/dist/docs/app/getting-started/deploying.md`). API 라우트가 있어 정적 내보내기는 안 된다.
   - 후보 ① 기존 MariaDB 서버에 함께 올리기(`npm run start`): DB를 `127.0.0.1`에만 열 수 있고 시간 제한이 없다. 대신 SSRF가 같은 서버의 DB를 노릴 수 있어 DNS 리바인딩·포트 제한이 더 중요하다.
-  - 후보 ② Vercel 서버리스: 연결 풀은 핸들러 밖에서 만들고 `attachDatabasePool`(MariaDB 지원)을 붙인다. 나가는 IP가 고정이 아니라 DB 허용 목록을 쓰려면 Static IPs(Pro·Enterprise)가 필요하다. 호출 제한은 Vercel Firewall `rate_limit` 규칙이나 `@vercel/firewall`의 `checkRateLimit`으로 가능(하루 단위 창 지원 여부는 미확인). 함수 실행 시간 제한과 PageSpeed 45초 대기가 맞는지 확인하지 않았다.
+  - 후보 ② Vercel 서버리스: 연결 풀은 핸들러 밖에서 만들고 `attachDatabasePool`(MariaDB 지원)을 붙인다. 나가는 IP가 고정이 아니라 DB 허용 목록을 쓰려면 Static IPs(Pro·Enterprise)가 필요하다. 호출 제한은 Vercel Firewall `rate_limit` 규칙이나 `@vercel/firewall`의 `checkRateLimit`으로 가능(**하루 단위는 안 됨**: 집계 창이 Hobby·Pro 10초~10분, Enterprise 최대 1시간, 규칙 수 Hobby 1개·Pro 40개. https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting, 2026-12-28 확인. 하루 제한은 DB로 세야 함). 함수 실행 시간 제한과 PageSpeed 45초 대기가 맞는지 확인하지 않았다.
   - MariaDB·아이티이지를 쓰는 것은 알지만, 호스팅만인지 서버까지인지, Node.js를 돌릴 수 있는지는 모른다.
 - 화면의 "측정 중에 다른 주소로 재검사" 경우는 실제로 눌러 보지 않았다 (최신 요청 번호만 반영하도록 코드는 있음).
 - `llms.txt`: 구글은 AI 기능에 필요 없다고 밝혔다(2026-05 가이드). 그래서 참고 항목으로만 둔다.
@@ -81,7 +81,7 @@ geo-checker/
 | | llms.txt | 참고 | - | 있음/없음 |
 | | RSS 피드 (v2) | 참고 | - | `<link rel="alternate" type="application/rss+xml·atom+xml">` |
 | | 없는 주소의 404 (v2) | 참고 | - | `/geo-check-임의값-not-found` 요청 → 404·410이면 정상. SPA는 200이 흔해 점수에서 뺌 |
-| | 네이버 소유확인 태그 (v2) | 참고 | - | `meta name="naver-site-verification"`. 파일 방식은 안 보여 점수에서 뺌. **태그 이름은 공식 원문 미확인** |
+| | 네이버 소유확인 태그 (v2) | 참고 | - | `meta name="naver-site-verification"`. 파일 방식은 안 보여 점수에서 뺌. 태그 이름은 서치어드바이저 소유확인 화면 코드에서 확인(2026-12-28) |
 | | 네이버 AI 출처설명 (v2) | 참고 | - | meta robots에 nosourceinfo가 있으면 "끔"으로 표시. 사이트 주인의 선택이라 감점 없음 |
 | 메타·기본 태그 (20) | title | 4 | NG | 비어 있지 않으면 1. svg 안 title 제외 |
 | | meta description | 4 | NG | 비어 있지 않으면 1. name 대소문자 무시 |
@@ -116,7 +116,8 @@ geo-checker/
 - 네이버 검색로봇 `Yeti`: https://searchadvisor.naver.com/guide/seo-basic-robots — robots.txt 토큰은 `User-agent: Yeti`, robots.txt 규칙을 준수하고 파일이 없으면 전부 수집 허용으로 간주
 - AI 봇: https://developers.openai.com/api/docs/bots, support.claude.com 문서 8896518, https://docs.perplexity.ai/guides/bots, Google common crawlers
 - 성능을 실사용자 데이터로 바꾼 근거: "Core Web Vitals are used by our ranking systems" (https://developers.google.com/search/docs/appearance/page-experience), Core Web Vitals는 "measure real-world user experience" (https://developers.google.com/search/docs/appearance/core-web-vitals). PSI의 실험실 데이터는 디버깅용, 실사용 데이터가 실제 경험 (https://developers.google.com/speed/docs/insights/v5/about)
-  - **미확인:** LCP·CLS의 지표 키 이름은 공식 목록에서 못 찾아 `LARGEST_CONTENTFUL_PAINT*`·`CUMULATIVE_LAYOUT_SHIFT*` 앞부분으로 찾는다. `INTERACTION_TO_NEXT_PAINT`는 문서 예제에서 확인. 실제 API 응답으로는 아직 검증 못 함(키 없음, 429). 가짜 응답 6가지로만 확인
+  - **미확인:** LCP·CLS의 지표 키 이름은 공식 목록에서 못 찾아 `LARGEST_CONTENTFUL_PAINT*`·`CUMULATIVE_LAYOUT_SHIFT*` 앞부분으로 찾는다. `INTERACTION_TO_NEXT_PAINT`는 문서 예제에서 확인. 실제 API 응답으로는 아직 검증 못 함(키 없음, 429). 가짜 응답 6가지로만 확인. 2026-12-28 재조사에서도 LCP·CLS 키와 `category` 전체 값(문서 예제엔 FAST·SLOW만)은 공식 문서에서 못 찾음
+  - **주의 (2026-12-28 확인):** PSI 문서에 "We plan to discontinue including real-world data from the Chrome User Experience Report in this API"라고 되어 있다. 대신 CrUX API·CrUX History API를 권한다. 날짜는 없음. 성능 채점이 이 데이터에 기대므로 언젠가 CrUX API로 옮겨야 한다. 출처: https://developers.google.com/speed/docs/insights/v5/get-started
 - PageSpeed: https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed
   - `strategy` 기본값은 desktop이라 mobile을 명시. `category`가 없으면 performance만.
   - 점수는 `lighthouseResult.categories.performance.score`(0~1). **키 없이 호출하면 429.**

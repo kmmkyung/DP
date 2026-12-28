@@ -60,7 +60,8 @@ export function checkRss($: CheerioAPI): CheckResult {
 // 참고 항목: 네이버 서치어드바이저 소유확인 meta 태그
 // 소유확인은 meta 태그 또는 HTML 파일 업로드로 한다 (https://searchadvisor.naver.com/guide/seo-basic-intro).
 // 파일 방식은 밖에서 보이지 않아 점수에 넣지 않는다.
-// shortcut: 태그 이름 naver-site-verification은 널리 쓰이는 이름이며, 공식 문서 원문에서는 아직 확인하지 못했다
+// 태그 이름 확인 (2026-12-28): 서치어드바이저 사이트의 소유확인 화면 코드가 <meta name="naver-site-verification" content="…" />를
+// 안내하고, HTML 파일 방식의 파일 내용도 "naver-site-verification: 키"다 (searchadvisor.naver.com의 /_v2/ 스크립트)
 export function checkNaverVerify($: CheerioAPI): CheckResult {
   const has = $('meta[name]').toArray().some((el) => ($(el).attr('name') ?? '').toLowerCase() === 'naver-site-verification');
   return {
