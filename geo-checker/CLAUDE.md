@@ -189,7 +189,7 @@ geo-checker/
 - DNS rebinding 방어. undici dispatcher의 `connect.lookup`에서 같은 내부 IP 검사를 할 것 (`lib/validateUrl.ts`).
 - IP별 하루 호출 제한. `/api/check`와 `/api/pagespeed` 모두 해당. `/api/pagespeed`는 누구나 호출해 API 키 사용량을 쓸 수 있다.
 - 포트 제한 없음. `https://example.com:8443` 요청 시 실제로 접속을 시도함을 확인(2026-12-27).
-- **의존성 취약점 (2026-12-28 `npm audit`):** 9건(high 8, moderate 1), 전부 cheerio 1.2.0(최신)이 끌어오는 parse5·domutils·htmlparser2·css-what. 우리는 아무 사이트의 HTML을 파싱하므로 **아주 깊게 중첩된 문서로 CPU를 묶는 DoS 항목(domutils GHSA-42h4-gpjh-8xhf, parse5 GHSA-wp8c-jm64-5g84)은 해당된다.** css-what 주입 항목은 선택자를 코드에 고정해 쓰므로 영향이 작다. `npm audit fix --force`는 cheerio를 0.22로 내리므로 쓰지 말 것. 고친 버전(domutils 4.1.2, htmlparser2 12, parse5 8.1.1)은 나와 있어 `overrides`로 올리는 방법이 있지만 메이저 버전이 달라 테스트가 필요하다.
+- **의존성 취약점 (2026-12-28 `npm audit`):** 9건(high 8, moderate 1), 전부 cheerio 1.2.0(최신)이 끌어오는 parse5·domutils·htmlparser2·css-what. 우리는 아무 사이트의 HTML을 파싱하므로 **아주 깊게 중첩된 문서로 CPU를 묶는 DoS 항목(domutils GHSA-42h4-gpjh-8xhf, parse5 GHSA-wp8c-jm64-5g84)은 해당된다.** css-what 주입 항목은 선택자를 코드에 고정해 쓰므로 영향이 작다. `npm audit fix --force`는 cheerio를 0.22로 내리므로 쓰지 말 것. 고친 버전(domutils 4.1.2, htmlparser2 12, parse5 8.1.1)은 나와 있지만 **`overrides`로 강제로 올리면 cheerio가 깨진다** (2026-12-28 복사본에서 시험: css-select 7까지 올리면 빌드 실패, parse5·domutils·htmlparser2만 올리면 빌드는 되지만 검사할 때 `isTag is not a function`으로 500). 대안 라이브러리 audit 결과(2026-12-28): node-html-parser·jsdom·happy-dom·htmlparser2 12 + css-select 7 직접 사용은 0건, linkedom은 high 3건. 바꾸면 cheerio를 쓰는 8개 파일(호출 약 85곳)을 다시 써야 한다.
 
 **알려진 한계** (`shortcut:` 주석):
 
