@@ -3,7 +3,8 @@
 # GEO/SEO 검사 페이지 (geo-checker)
 
 - 프로젝트 위치: `E:\git\DP\geo-checker`
-- 마지막 갱신: 2026-12-22. **1~5단계 + 채점 기준 v2 구현 완료.** DP 저장소에 커밋되어 있음
+- 마지막 갱신: 2026-12-28. **1~5단계 + 채점 기준 v2 구현 완료.** DP 저장소 `claude/ecstatic-dijkstra-dixkrb` 브랜치에 커밋되어 있음
+- 진행 보고서: `docs/report.md` (공유용 문서와 같은 내용), 검사 목록: `docs/test-checklist.md`
 
 ## 1. 확정된 결정
 
@@ -29,7 +30,10 @@
 - 참고 사이트 두 곳(soijeong, geo.masstige.biz)의 정확도는 직접 검증하지 않았다.
 - AI 크롤러의 JS 실행 여부는 2024년 조사 기준. 그 뒤 바뀌었을 수 있다. AI가 JSON-LD를 Microdata보다 잘 읽는지는 확인하지 못했다.
 - PageSpeed 응답 시간은 공식 문서에 없다. 실측: example.com 0.8초, nextjs.org 10초, naver.com 43초.
-- 배포 환경(Vercel 등)의 함수 실행 시간 제한과 PageSpeed 45초 대기가 맞는지 확인하지 않았다.
+- **배포 방식 미정 (2026-12-27 검토).** Next.js는 Node.js 서버·Docker·어댑터(Vercel 등)로 배포할 수 있다(`node_modules/next/dist/docs/app/getting-started/deploying.md`). API 라우트가 있어 정적 내보내기는 안 된다.
+  - 후보 ① 기존 MariaDB 서버에 함께 올리기(`npm run start`): DB를 `127.0.0.1`에만 열 수 있고 시간 제한이 없다. 대신 SSRF가 같은 서버의 DB를 노릴 수 있어 DNS 리바인딩·포트 제한이 더 중요하다.
+  - 후보 ② Vercel 서버리스: 연결 풀은 핸들러 밖에서 만들고 `attachDatabasePool`(MariaDB 지원)을 붙인다. 나가는 IP가 고정이 아니라 DB 허용 목록을 쓰려면 Static IPs(Pro·Enterprise)가 필요하다. 호출 제한은 Vercel Firewall `rate_limit` 규칙이나 `@vercel/firewall`의 `checkRateLimit`으로 가능(하루 단위 창 지원 여부는 미확인). 함수 실행 시간 제한과 PageSpeed 45초 대기가 맞는지 확인하지 않았다.
+  - MariaDB·아이티이지를 쓰는 것은 알지만, 호스팅만인지 서버까지인지, Node.js를 돌릴 수 있는지는 모른다.
 - 화면의 "측정 중에 다른 주소로 재검사" 경우는 실제로 눌러 보지 않았다 (최신 요청 번호만 반영하도록 코드는 있음).
 - `llms.txt`: 구글은 AI 기능에 필요 없다고 밝혔다(2026-05 가이드). 그래서 참고 항목으로만 둔다.
 - **확인됨 (2026-12-22):** 구글 AI Overviews·AI Mode는 별도 기술 요건이 없다. 색인되고 스니펫 자격이 있으면 된다. `nosnippet`·`max-snippet`은 AI Overviews의 직접 입력에서도 빼고, `Google-Extended` 차단은 Search(AI Overviews 포함)에 영향이 없다. Search Console의 "Search generative AI control"은 제외(opt-out) 설정이다. 출처: https://developers.google.com/search/docs/fundamentals/gen-ai-controls (Last updated 2026-11-24), https://developers.google.com/search/docs/appearance/ai-features
@@ -46,9 +50,9 @@ geo-checker/
 │  ├─ layout.tsx               # lang="ko", 제목 "GEO/SEO 검사"
 │  ├─ page.tsx                 # <Checker /> 하나
 │  └─ api/
-│     ├─ check/route.ts        # POST. 검증 → HTML → robots·llms·sitemap → 채점 → Report (성능 제외)
+│     ├─ check/route.ts        # POST. 검증 → HTML → robots·llms·404 확인·http/www 주소 → sitemap → 채점 → Report (성능 제외)
 │     └─ pagespeed/route.ts    # POST. 성능만 (10~45초)
-├─ components/Checker.tsx      # 'use client'. 입력 폼 + 7개 영역 ○△✕ + JS 페이지 안내
+├─ components/Checker.tsx      # 'use client'. 입력 폼 + 7개 영역·엔진별 준비도 ○△✕(눌러서 펼침) + JS 페이지 안내
 ├─ lib/
 │  ├─ validateUrl.ts           # SSRF 방어, CheckError
 │  ├─ fetchHtml.ts             # fetchHtml(메인) / fetchText(부가 파일)
@@ -58,6 +62,7 @@ geo-checker/
 │  ├─ rubric.ts                # 채점표 (4장)
 │  └─ checks/                  # crawl · meta · schema · structure · image · trust · naver
 ├─ types/result.ts             # 타입
+├─ docs/                       # report.md(보고서) · test-checklist.md(검사 목록) · rubric-v2-candidates.md(v2 근거)
 └─ .env.local                  # PAGESPEED_API_KEY (git에 안 올라감)
 ```
 
@@ -137,7 +142,7 @@ geo-checker/
   - http/https만 허용하고, 아이디·비밀번호가 든 URL은 거절.
   - DNS로 바꾼 IP 전부를 내부 대역(사설망·루프백·링크로컬·CGNAT·멀티캐스트, IPv4-mapped IPv6 포함)과 대조.
   - 리다이렉트 목적지와 robots.txt의 Sitemap 주소도 다시 검증.
-- 부가 파일(robots·sitemap·llms)은 5초 제한, 앞 512KB만 읽는다. 404·5xx는 에러가 아니라 상태 코드로 판정.
+- 부가 요청(robots·sitemap·llms·404 확인·http/www 주소)은 5초 제한, 앞 512KB만 읽는다. 404·5xx는 에러가 아니라 상태 코드로 판정.
 - 401·403·429면 "사이트가 자동 검사를 막고 있어 확인할 수 없습니다" 안내 (NYT·쿠팡 등).
 - 에러: 사용자·외부 문제는 `CheckError`(400/502/504) + 메시지. 그 밖은 500 + 일반 문구, 서버 로그에만 상세.
 - POST라 Cache Components에서도 캐시되지 않는다 (`node_modules/next/dist/docs/app/getting-started/route-handlers.md`).
@@ -172,13 +177,16 @@ geo-checker/
 | 4-2  | robots.txt·봇 허용·sitemap·llms.txt                          | ✅      |
 | 4-3  | 모바일 PageSpeed (별도 API)                                  | ✅      |
 | 5    | 화면 (입력 폼, ○△✕, 기호 설명, JS 페이지 안내, 봇 차단 안내) | ✅      |
+| 5-1  | 네이버 Yeti, 검색엔진별 준비도(꼬리표), 눌러서 펼치기         | ✅      |
+| 5-2  | 성능을 실사용자 CrUX로 (v1.1). 실제 API 응답 검증은 남음      | ✅ / ⏳ |
+| 5-3  | 채점 기준 v2 (채점 6개·참고 5개 추가)                        | ✅      |
 | 6    | DB, 동의 저장, 집계 페이지, 처리방침, 2차 `axis` 태그        | ⬜ 이후 |
 
 **공개 전에 반드시 할 것** (코드에 `shortcut:` 주석으로 남김):
 
 - DNS rebinding 방어. undici dispatcher의 `connect.lookup`에서 같은 내부 IP 검사를 할 것 (`lib/validateUrl.ts`).
 - IP별 하루 호출 제한. `/api/check`와 `/api/pagespeed` 모두 해당. `/api/pagespeed`는 누구나 호출해 API 키 사용량을 쓸 수 있다.
-- 포트 제한 없음.
+- 포트 제한 없음. `https://example.com:8443` 요청 시 실제로 접속을 시도함을 확인(2026-12-27).
 
 **알려진 한계** (`shortcut:` 주석):
 
